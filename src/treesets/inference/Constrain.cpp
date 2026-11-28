@@ -292,8 +292,8 @@ static std::optional<Tree> lock_clades(const TreeInfo &tree, const SharedBatchRe
             // rewire the connected node of the dangling ring into the polytomy
             wire_into_root(&new_root, dangling_node);
 
-            assert(old_ring->back == NULL);
-            assert(old_ring->next->back == NULL);
+            assert(old_ring->back == nullptr);
+            assert(old_ring->next->back == nullptr);
             assert(old_ring->next->next == dangling_node);
             // rewire ring to exclude the rewired node
             old_ring->next->next = old_ring;
@@ -369,6 +369,8 @@ void Constrain::do_optimize(std::optional<TreeInfo> &tree, const unsigned int tr
 
     ModelMap target;
     for (auto part_info: part_assignments->at(thread_id)) {
+        // we need to copy over the model manually before assigning its parameters, to ensure rate-het is copied
+        target.emplace(part_info.part_id, resources->get_msa().model(part_info.part_id));
         assign(target[part_info.part_id], *tree, part_info.part_id);
     }
 
