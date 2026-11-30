@@ -127,7 +127,7 @@ public:
         return *tip_msa_idmap;
     }
 
-    [[nodiscard]] std::vector<std::vector<doubleVector> > get_reference_persite_loglh() const {
+    [[nodiscard]] std::vector<std::vector<doubleVector> > &get_reference_persite_loglh() const {
         return *reference_persite_loglh;
     }
 
