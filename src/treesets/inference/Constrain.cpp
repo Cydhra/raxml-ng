@@ -218,7 +218,7 @@ static std::optional<Tree> lock_clades(const TreeInfo &tree, const SharedBatchRe
     corax_utree_traverse_apply(utree->vroot, nullptr, nullptr, identify_clades, &state);
 
     // do not lock the entire tree or leave it unconstrained
-    if (state.keep_taxa.size() < 3) {
+    if (state.keep_taxa.size() < 4) {
         return nullopt;
     }
 
@@ -232,6 +232,8 @@ static std::optional<Tree> lock_clades(const TreeInfo &tree, const SharedBatchRe
 
     if (state.subtrees.size() == 1) {
         corax_utree_bisect(state.subtrees.front(), &new_root, &old_graph_entry);
+        // bisecting destroy the root node
+        state.locked_internal_nodes -= 1;
     } else {
         const auto free_taxa = num_taxa - state.keep_taxa.size();
 
