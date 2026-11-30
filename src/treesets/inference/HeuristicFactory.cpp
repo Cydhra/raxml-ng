@@ -93,9 +93,9 @@ static std::unique_ptr<InferenceHeuristic> from_meta_parameters(const MetaParame
 
     if (meta_parameters.model_override) {
         // revert model override
-        heuristic = std::make_unique<ChangeConfig>(batch_name, std::move(heuristic), resources, num_trees,
+        heuristic = std::make_unique<ResetModel>(batch_name, std::move(heuristic), resources, num_trees,
                                                    threads_per_worker,
-                                                   part_assignments, initial_model, std::nullopt);
+                                                   part_assignments, initial_model);
     }
 
     if (meta_parameters.do_final_model) {
@@ -179,9 +179,9 @@ std::unique_ptr<InferenceHeuristic> HeuristicFactory::extend_heuristic(const Met
     }
 
     // reset model
-    auto heuristic = std::make_unique<ChangeConfig>(batch_name, std::move(old_heuristic), resources, num_trees,
+    auto heuristic = std::make_unique<ResetModel>(batch_name, std::move(old_heuristic), resources, num_trees,
                                                     threads_per_worker,
-                                                    part_assignments, std::make_shared<ModelMap>(), std::nullopt);
+                                                    part_assignments, std::make_shared<ModelMap>());
     return from_meta_parameters(delta, std::move(heuristic), batch_name, num_trees, threads_per_worker,
                                 part_assignments, initial_model, resources);
 }

@@ -25,18 +25,34 @@ void ChangeConfig::do_optimize(std::optional<TreeInfo> &tree, const unsigned int
     auto topology = tree->tree();
     topology.reset_tip_ids(new_label_id_map);
 
-    if (this->model_override) {
-        const auto model = Model(*this->model_override);
-        tree.emplace(opts, topology, resources->get_msa(), new_tip_msa_map,
-                     this->part_assignments->at(thread_id), &model);
-    } else {
-        if (site_masks) {
-            tree.emplace(opts, topology, resources->get_msa(), new_tip_msa_map,
-                         this->part_assignments->at(thread_id), *site_masks);
-        } else {
-            tree.emplace(opts, topology, resources->get_msa(), new_tip_msa_map,
-                         this->part_assignments->at(thread_id));
-        }
-        assign_models(*tree, *this->initial_model);
+    this->emplace_topology(tree, topology, tree_id, opts, context, worker_id, thread_id, new_tip_msa_map);
+}
+
+void ModelOverride::emplace_topology(std::optional<TreeInfo> &tree, Tree &topology, unsigned,
+                                     const Options &opts, const TaskGroup &,
+                                     unsigned, const unsigned thread_id, IDVector &new_tip_msa_map) {
+    const auto model = Model(*this->model_override);
+    tree.emplace(opts, topology, resources->get_msa(), new_tip_msa_map, this->part_assignments->at(thread_id), &model);
+}
+
+void MaskSites::emplace_topology(std::optional<TreeInfo> &tree, Tree &topology, unsigned, const Options &opts,
+                                 const TaskGroup &, unsigned, const unsigned thread_id,
+                                 IDVector &new_tip_msa_map) {
+    // copy the model from the old tree and re-apply it to the new TreeInfo object
+    ModelMap target;
+    for (auto part_info: part_assignments->at(thread_id)) {
+        // we need to copy over the model manually before assigning its parameters, to ensure rate-het is copied
+        target.emplace(part_info.part_id, resources->get_msa().model(part_info.part_id));
+        assign(target[part_info.part_id], *tree, part_info.part_id);
     }
+
+    tree.emplace(opts, topology, resources->get_msa(), new_tip_msa_map, this->part_assignments->at(thread_id),
+                 *site_masks);
+    assign_models(*tree, target);
+}
+
+void ResetModel::emplace_topology(std::optional<TreeInfo> &tree, Tree &topology, unsigned, const Options &opts,
+                                  const TaskGroup &, unsigned, const unsigned thread_id, IDVector &new_tip_msa_map) {
+    tree.emplace(opts, topology, resources->get_msa(), new_tip_msa_map, this->part_assignments->at(thread_id));
+    assign_models(*tree, *initial_model);
 }
