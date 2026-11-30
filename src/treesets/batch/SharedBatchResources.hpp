@@ -97,6 +97,7 @@ public:
         adaptive_checkpoint_manager->
                 init_checkpoints(baseline_tree, msa->models(), num_task_groups * workers_per_group);
 
+        calculate_reference_splits();
         max_clade_diameter = find_constraint_diameter();
         LOG_INFO << "Maximum Clade Diameter: " << max_clade_diameter << std::endl;
     }
@@ -233,6 +234,19 @@ public:
         return max_clade_diameter;
     }
 
+    bool split_violates_reference(corax_split_t test_split, const unsigned int split_len,
+                                      const unsigned int tip_count) const {
+        for (const auto ref_set: collapsed_split_sets) {
+            for (size_t i = 0; i < ref_set->split_count; i++) {
+                if (!corax_utree_split_compatible(test_split, ref_set->splits[i], split_len, tip_count)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
 protected:
     /* ***********************
      * MSA and Input trees
@@ -333,6 +347,11 @@ protected:
      * ***********************/
 
     /**
+     * All splits from the reference trees, precalculated for downstream heuristics
+     */
+    vector<corax_split_set_t *> collapsed_split_sets;
+
+    /**
      * EBG gate to reject this source if the generated trees do not approximate the expected distribution of splits.
      */
     shared_ptr<EbgGate> gate;
@@ -362,9 +381,23 @@ protected:
     double max_clade_diameter = 0.0;
 
 private:
+    void calculate_reference_splits() {
+        TreeList collapsed_trees;
+
+        for (const auto &tree: *reference_ml_trees) {
+            collapsed_trees.push_back(tree);
+            collapsed_trees.back().collapse_short_branches(RAXML_BRLEN_MIN);
+        }
+
+        for (size_t tree_id = 0; tree_id < reference_ml_trees->size(); tree_id++) {
+            auto &tree = collapsed_trees.at(tree_id);
+            const auto s_set = corax_utree_splitset_create(&tree.pll_utree());
+            collapsed_split_sets.push_back(s_set);
+        }
+    }
+
     [[nodiscard]] double find_constraint_diameter() const {
         // generate patristic matrices of all reference trees
-        TreeList collapsed_trees;
         doubleVector non_zero_branch_lengths;
 
         for (auto &tree: *reference_ml_trees) {
@@ -372,9 +405,6 @@ private:
                 if (len > RAXML_BRLEN_MIN)
                     non_zero_branch_lengths.push_back(len);
             }
-
-            collapsed_trees.push_back(tree);
-            collapsed_trees.back().collapse_short_branches(RAXML_BRLEN_MIN);
         }
 
         if (non_zero_branch_lengths.empty()) {
@@ -385,13 +415,8 @@ private:
         sort(non_zero_branch_lengths.begin(), non_zero_branch_lengths.end());
         double diameter = non_zero_branch_lengths.at(non_zero_branch_lengths.size() / 2);
 
-        // calculate split sets
-        vector<corax_split_set_t *> split_sets;
-        for (size_t tree_id = 0; tree_id < reference_ml_trees->size(); tree_id++) {
-            auto &tree = collapsed_trees.at(tree_id);
-            const auto s_set = corax_utree_splitset_create(&tree.pll_utree());
-            split_sets.push_back(s_set);
-        }
+        // split sets available
+        assert(collapsed_split_sets.size() == reference_ml_trees->size());
 
         // get the tip ids from a split. Set or unset side to get the 1 or 0 side.
         auto split_ids = [](const corax_split_set_t *sset, const unsigned int id, const bool side) {
@@ -424,7 +449,7 @@ private:
         // for each split, take the smaller tree and test whether it disagrees with any other reference tree.
         // If so, make the maximum diameter smaller (we take steps of MIN_BRANCH_LENGTH).
         for (size_t tree_id = 0; tree_id < reference_ml_trees->size(); tree_id++) {
-            const auto s_set = split_sets.at(tree_id);
+            const auto s_set = collapsed_split_sets.at(tree_id);
             doubleVector patristic_matrix = reference_ml_trees->at(tree_id).patristic_distances();
 
             for (size_t split_id = 0; split_id < s_set->split_count; split_id++) {
@@ -438,22 +463,11 @@ private:
 
                 // if clade diameter is smaller or equal, check if it violates a split
                 if (diameter - clade_diam > -1E-9) {
-                    for (size_t other_tree = tree_id + 1; other_tree < split_sets.size(); other_tree++) {
-                        const auto other_set = split_sets.at(other_tree);
-
-                        for (size_t i = 0; i < other_set->split_count; i++) {
-                            if (!corax_utree_split_compatible(s_set->splits[split_id], other_set->splits[i],
-                                                              s_set->split_len, s_set->tip_count)) {
-                                LOG_DEBUG << "Reject Diameter " << diameter << std::endl;
-                                diameter = clade_diam - RAXML_BRLEN_MIN;
-                                // diameter must be smaller than this one
-                                goto break_check;
-                            }
-                        }
+                    if (split_violates_reference(s_set->splits[split_id], s_set->split_len, s_set->tip_count)) {
+                        LOG_DEBUG << "Reject Diameter " << diameter << std::endl;
+                        diameter = clade_diam - RAXML_BRLEN_MIN;
                     }
                 }
-            break_check:
-                continue;
             }
         }
 
