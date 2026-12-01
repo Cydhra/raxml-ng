@@ -287,7 +287,12 @@ static std::optional<Tree> lock_clades(const TreeInfo &tree, const SharedBatchRe
 
     if (state.subtrees.size() == 1) {
         corax_utree_bisect(state.subtrees.front(), &new_root, &old_graph_entry);
-        // bisecting destroy the root node
+
+        // destroy the two nodes that were cut out
+        corax_unode_destroy(state.subtrees.front()->back, nullptr);
+        corax_unode_destroy(state.subtrees.front(), nullptr);
+
+        // bisecting destroys the clade's root node, so we subtract that from the inner nodes
         state.locked_internal_nodes -= 1;
     } else {
         const auto free_taxa = num_taxa - state.keep_taxa.size();
