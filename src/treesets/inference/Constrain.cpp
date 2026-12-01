@@ -138,7 +138,7 @@ static int identify_clades(corax_unode_t *node, void *data) {
                 parent_node = back_node;
             }
 
-            assert(first != nullptr && second != nullptr);
+            assert(first != nullptr && second != nullptr && parent_node != nullptr);
 
             // try merging clades
             auto new_clade_taxa = first->taxa;
@@ -156,10 +156,11 @@ static int identify_clades(corax_unode_t *node, void *data) {
                 first->diameter = new_clade_diameter;
                 first->taxa = new_clade_taxa;
                 state->lock_clade(first, parent_node->back);
-
-                delete first;
-                delete second;
             }
+
+            delete first;
+            delete second;
+
             return 0;
         }
 
@@ -174,6 +175,11 @@ static int identify_clades(corax_unode_t *node, void *data) {
         if (back) {
             state->lock_clade(back, back_node);
         }
+
+        // free remaining clade structs, delete root node data, return
+        delete left;
+        delete right;
+        delete back;
     } else if (node->next) {
         const auto left_node = node->next->back;
         const auto left = static_cast<Clade *>(left_node->data);
@@ -267,6 +273,7 @@ static std::optional<Tree> lock_clades(const TreeInfo &tree, const SharedBatchRe
 
     // do not lock the entire tree or leave it unconstrained
     if (state.keep_taxa.size() < 4) {
+        corax_utree_destroy(utree, nullptr);
         return nullopt;
     }
 
@@ -380,7 +387,12 @@ static std::optional<Tree> lock_clades(const TreeInfo &tree, const SharedBatchRe
     const auto constraint = corax_utree_wraptree_multi(new_root, state.keep_taxa.size(),
                                                        state.locked_internal_nodes);
 
-    return Tree(*constraint);
+    // delete the temporaries. We cannot use utree_destroy since part of the graph was already destroyed.
+    free(utree->nodes);
+    free(utree);
+
+    // hand the tree pointer to the tree object
+    return Tree(make_unique<corax_utree_t>(*constraint));
 }
 
 void Constrain::do_optimize(std::optional<TreeInfo> &tree, const unsigned int tree_id, const Options &opts,
