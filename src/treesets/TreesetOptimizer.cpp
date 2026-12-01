@@ -240,7 +240,9 @@ std::vector<Tree> TreesetOptimizer::get_all_trees() const {
     for (auto &batch: batch_queue.view_batches()) {
         if (batch.has_trees()) {
             for (unsigned int tree_id = 0; tree_id < batch.get_batch_size(); ++tree_id) {
-                full_set.push_back(batch.get_tree(tree_id));
+                auto tree = batch.get_tree(tree_id);
+                tree.reset_tip_ids(shared_batch_resources->get_msa().taxon_id_map());
+                full_set.push_back(tree);
             }
         }
     }
@@ -256,6 +258,11 @@ std::vector<Tree> TreesetOptimizer::get_plausible_trees() const {
         if (batch.has_trees()) {
             batch.get_plausible_trees(plausible_set);
         }
+    }
+
+    // make sure the tip mapping is correct
+    for (auto &tree : plausible_set) {
+        tree.reset_tip_ids(shared_batch_resources->get_msa().taxon_id_map());
     }
 
     return plausible_set;
