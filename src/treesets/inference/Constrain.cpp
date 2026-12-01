@@ -87,10 +87,6 @@ static int identify_clades(corax_unode_t *node, void *data) {
     const auto state = static_cast<State *>(data);
 
     if (node == state->root) {
-        // TODO: if only two clades are to be locked, we can still try merging them, which will help if the root
-        //  is close to the leaves of those clades. If all three clades are to be locked, this isn't worth it, as
-        //  the tree is already strongly constrained at that point.
-
         const auto left_node = node->next->back;
         const auto left = static_cast<Clade *>(left_node->data);
         left_node->data = nullptr;
@@ -102,6 +98,70 @@ static int identify_clades(corax_unode_t *node, void *data) {
         const auto back_node = node->back;
         const auto back = static_cast<Clade *>(back_node->data);
         back_node->data = nullptr;
+
+        // delete root data just for good measure.
+        node->data = nullptr;
+
+        // check if exactly two children are set, and if so, try combining them into one clade to get independent of the root.
+        // If all three children are valid clades, we forgo restricting the tree further. This should never happen, though, because
+        // if the entire tree is unresolvable, earlier bandits should already be sufficient.
+        if ((right != nullptr ? 1 : 0) + (left != nullptr ? 1 : 0) + (back != nullptr ? 1 : 0) == 2) {
+            corax_unode_t *first_node = nullptr;
+            corax_unode_t *second_node = nullptr;
+            Clade *first = nullptr;
+            Clade *second = nullptr;
+            corax_unode_t *parent_node = nullptr;
+
+            // select the two children
+            if (right) {
+                first = right;
+                first_node = right_node;
+            } else {
+                parent_node = right_node;
+            }
+            if (left) {
+                if (!first) {
+                    first = left;
+                    first_node = left_node;
+                } else {
+                    second = left;
+                    second_node = left_node;
+                }
+            } else {
+                parent_node = left_node;
+            }
+            if (back) {
+                assert(first != nullptr);
+                second = back;
+                second_node = back_node;
+            } else {
+                parent_node = back_node;
+            }
+
+            assert(first != nullptr && second != nullptr);
+
+            // try merging clades
+            auto new_clade_taxa = first->taxa;
+            new_clade_taxa.insert(new_clade_taxa.end(), second->taxa.begin(), second->taxa.end());
+
+            // check if diameter now exceeds maximum or the split violates a split in the reference
+            if (const auto new_clade_diameter = clade_diameter(new_clade_taxa, state->num_taxa, state->patristic);
+               new_clade_diameter > state->max_diameter || new_clade_taxa.size() > state->num_taxa / 2 ||
+               state->resources.split_violates_reference(state->node_to_split.at(parent_node->node_index), state->split_len,
+                                                         state->num_taxa)) {
+                state->lock_clade(first, first_node);
+                state->lock_clade(second, second_node);
+            } else {
+                // combine clades to new encompassing clade and delete unused child data
+                first->diameter = new_clade_diameter;
+                first->taxa = new_clade_taxa;
+                state->lock_clade(first, parent_node->back);
+
+                delete first;
+                delete second;
+            }
+            return 0;
+        }
 
         if (right) {
             state->lock_clade(right, right_node);
@@ -143,9 +203,7 @@ static int identify_clades(corax_unode_t *node, void *data) {
         if (right && left) {
             // calculate union of child clades
             auto new_clade_taxa = left->taxa;
-            for (auto tax: right->taxa) {
-                new_clade_taxa.push_back(tax);
-            }
+            new_clade_taxa.insert(new_clade_taxa.end(), right->taxa.begin(), right->taxa.end());
 
             // if the union of these clades exceeds the maximum, we need to finish the clades of the children
             if (const auto new_clade_diameter = clade_diameter(new_clade_taxa, state->num_taxa, state->patristic);
