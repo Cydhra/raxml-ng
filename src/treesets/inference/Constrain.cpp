@@ -127,14 +127,14 @@ static int identify_clades(corax_unode_t *node, void *data) {
         node->data = nullptr;
 
         if (!left && right) {
-            assert(right->diameter < state->max_diameter);
+            assert(right->diameter <= state->max_diameter);
             state->lock_clade(right, right_node);
             delete right;
             return 0;
         }
 
         if (!right && left) {
-            assert(left->diameter < state->max_diameter);
+            assert(left->diameter <= state->max_diameter);
             state->lock_clade(left, left_node);
             delete left;
             return 0;
@@ -152,8 +152,8 @@ static int identify_clades(corax_unode_t *node, void *data) {
                 new_clade_diameter > state->max_diameter || new_clade_taxa.size() > state->num_taxa / 2 ||
                 state->resources.split_violates_reference(state->node_to_split.at(node->node_index), state->split_len,
                                                           state->num_taxa)) {
-                assert(left->diameter < state->max_diameter);
-                assert(right->diameter < state->max_diameter);
+                assert(left->diameter <= state->max_diameter);
+                assert(right->diameter <= state->max_diameter);
 
                 state->lock_clade(left, left_node);
                 state->lock_clade(right, right_node);
