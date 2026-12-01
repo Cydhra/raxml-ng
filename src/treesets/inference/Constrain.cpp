@@ -392,7 +392,7 @@ static std::optional<Tree> lock_clades(const TreeInfo &tree, const SharedBatchRe
     free(utree);
 
     // hand the tree pointer to the tree object
-    return Tree(make_unique<corax_utree_t>(*constraint));
+    return Tree(std::unique_ptr<corax_utree_t>(constraint));
 }
 
 void Constrain::do_optimize(std::optional<TreeInfo> &tree, const unsigned int tree_id, const Options &opts,
