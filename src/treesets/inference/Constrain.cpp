@@ -21,6 +21,12 @@ namespace {
         /** patristic distances of the full binary tree */
         doubleVector patristic;
 
+        std::unordered_map<unsigned int, corax_split_t> node_to_split;
+
+        unsigned int split_len;
+
+        const SharedBatchResources &resources;
+
         /** pointer to tree root to recognize it easily during traversal */
         corax_unode_t *root;
 
@@ -34,10 +40,14 @@ namespace {
         std::vector<corax_unode_t *> subtrees;
 
         State(corax_unode_t *root, const size_t num_taxa, const double max_diameter,
-              doubleVector patristic) : num_taxa(num_taxa),
-                                        max_diameter(max_diameter),
-                                        patristic(std::move(patristic)),
-                                        root(root) {
+              doubleVector patristic, const SharedBatchResources &resources,
+              std::unordered_map<unsigned int, corax_split_t> node_to_split,
+              const unsigned int split_len) : num_taxa(num_taxa),
+                                              max_diameter(max_diameter),
+                                              patristic(std::move(patristic)),
+                                              node_to_split(std::move(node_to_split)),
+                                              split_len(split_len),
+                                              resources(resources), root(root) {
         }
 
         /**
@@ -60,7 +70,6 @@ namespace {
             this->locked_internal_nodes += clade->taxa.size() - 1;
         }
     };
-
 }
 
 static double clade_diameter(const uintVector &tip_ids, const size_t num_tips, const doubleVector &distances) {
@@ -140,8 +149,9 @@ static int identify_clades(corax_unode_t *node, void *data) {
 
             // if the union of these clades exceeds the maximum, we need to finish the clades of the children
             if (const auto new_clade_diameter = clade_diameter(new_clade_taxa, state->num_taxa, state->patristic);
-                new_clade_diameter > state->max_diameter || new_clade_taxa.size() > state->num_taxa / 2) {
-
+                new_clade_diameter > state->max_diameter || new_clade_taxa.size() > state->num_taxa / 2 ||
+                state->resources.split_violates_reference(state->node_to_split.at(node->node_index), state->split_len,
+                                                          state->num_taxa)) {
                 assert(left->diameter < state->max_diameter);
                 assert(right->diameter < state->max_diameter);
 
@@ -173,10 +183,29 @@ static std::optional<Tree> lock_clades(const TreeInfo &tree, const SharedBatchRe
     const auto base_tree = tree.tree();
     auto utree = corax_utree_clone(&base_tree.pll_utree());
     const auto num_taxa = utree->tip_count;
-    State state(utree->vroot, num_taxa, resources.get_clade_diameter(), base_tree.patristic_distances());
+
+    // pre-calculate splits
+    unordered_map<unsigned int, corax_split_t> node_to_split;
+    std::vector<corax_unode_t *> node_map(utree->tip_count - 3);
+    unsigned int split_size = (sizeof(corax_split_base_t) * 8);
+    unsigned int split_len = (num_taxa / split_size)
+                             + (num_taxa % (sizeof(corax_split_base_t) * 8) > 0);
+
+    corax_split_t *splits = corax_utree_split_create(utree->vroot, utree->tip_count, node_map.data());
+
+    // create mapping node to split
+    for (unsigned int i = 0; i < node_map.size(); ++i) {
+        node_to_split.insert({node_map[i]->node_index, splits[i]});
+    }
+
+    State state(utree->vroot, num_taxa, resources.get_clade_diameter(), base_tree.patristic_distances(), resources,
+                node_to_split, split_len);
 
     // collect subtrees that we want to leave constrained as is
     corax_utree_traverse_apply(utree->vroot, nullptr, nullptr, identify_clades, &state);
+    node_to_split.clear();
+    node_map.clear();
+    corax_utree_split_destroy(splits);
 
     // do not lock the entire tree or leave it unconstrained
     if (state.keep_taxa.size() < 4) {
@@ -222,13 +251,14 @@ static std::optional<Tree> lock_clades(const TreeInfo &tree, const SharedBatchRe
                 corax_unode_t *remaining_clades[3] = {star, star->next, star->next->next};
                 assert(star->next->next->next == star);
 
-                if (star->label) free(star->label);  // inner label shared by the ring
+                if (star->label) free(star->label); // inner label shared by the ring
 
                 // identify which of the nodes we keep, destroy the rest
                 std::vector<corax_unode_t *> keep;
                 for (auto m: remaining_clades) {
                     m->label = nullptr;
-                    if (!m->back->next) {          // free taxon: delete tip (and its label) and this unode
+                    if (!m->back->next) {
+                        // free taxon: delete tip (and its label) and this unode
                         corax_unode_destroy(m->back, nullptr);
                         free(m);
                     } else {
@@ -238,7 +268,7 @@ static std::optional<Tree> lock_clades(const TreeInfo &tree, const SharedBatchRe
 
                 // wire the remaining nodes into the polytomy.
                 // They aren't full rings, since we detached them from the root, so there is nothing to destroy
-                for (const auto dangling_node : keep) {
+                for (const auto dangling_node: keep) {
                     wire_into_root(&new_root, dangling_node);
                 }
 
@@ -278,7 +308,7 @@ static std::optional<Tree> lock_clades(const TreeInfo &tree, const SharedBatchRe
             free(root_n2);
             new_root = clade1;
         } else {
-            state.locked_internal_nodes += 1;  // the root polytomy is one extra inner node
+            state.locked_internal_nodes += 1; // the root polytomy is one extra inner node
         }
     }
 
@@ -298,8 +328,6 @@ static std::optional<Tree> lock_clades(const TreeInfo &tree, const SharedBatchRe
 void Constrain::do_optimize(std::optional<TreeInfo> &tree, const unsigned int tree_id, const Options &opts,
                             const TaskGroup &context, SharedBatchResources &, const unsigned int worker_id,
                             const unsigned int thread_id) {
-
-
     auto constraint = lock_clades(tree.value(), *resources);
     if (!constraint) {
         return;
