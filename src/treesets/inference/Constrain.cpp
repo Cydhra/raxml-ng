@@ -382,8 +382,8 @@ static std::optional<Tree> lock_clades(const TreeInfo &tree, const SharedBatchRe
         }
     }
 
-    // delete leftover tree
-    if (old_graph_entry) corax_utree_graph_destroy(old_graph_entry, nullptr);
+    // delete leftover tree, and move to an inner node if the old_graph_entry is a tip
+    if (old_graph_entry) corax_utree_graph_destroy(old_graph_entry->next ? old_graph_entry : old_graph_entry->back, nullptr);
 
     // assign new internal indices for nodes and tips
     corax_utree_reset_template_indices(new_root, state.keep_taxa.size());
