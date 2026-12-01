@@ -376,7 +376,11 @@ protected:
      * ***********************/
 
     /**
-     * The maximum diameter of unresolvable clades.
+     * The maximum diameter of unresolvable clades. This is used by the Constrain heuristic to determine when to stop
+     * adding taxa to a constrained clade. It is calculated by comparing the reference trees and determining at which
+     * patristic distance the reference trees start disagreeing. This is an upper bound of the patristic distance which
+     * can be resolved with the available phylogenetic signal, but the real distance could be much lower: If the reference
+     * trees do not disagree on splits that could be resolved, it isn't caught in this heuristic.
      */
     double max_clade_diameter = 0.0;
 
@@ -396,6 +400,9 @@ private:
         }
     }
 
+    /**
+     * Calculate and return the maximum clade diameter.
+     */
     [[nodiscard]] double find_constraint_diameter() const {
         // generate patristic matrices of all reference trees
         doubleVector non_zero_branch_lengths;
