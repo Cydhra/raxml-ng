@@ -3163,13 +3163,6 @@ void save_ml_trees(const RaxmlInstance& instance, const CheckpointFile& checkp)
   }
 
   if (instance.opts.command == Command::treeset) {
-    // all trees from the treeset
-    auto all_trees = instance.treeset_optimizer->get_all_trees();
-    for (auto& topol : all_trees) {
-      postprocess_tree(instance, topol);
-      nw << topol;
-    }
-
     // plausible treeset only
     // TODO only add plausible reference trees
     NewickStream nw(instance.opts.plausible_trees_file(), std::ios::out);
