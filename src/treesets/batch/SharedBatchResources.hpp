@@ -102,6 +102,10 @@ public:
         LOG_INFO << "Maximum Clade Diameter: " << max_clade_diameter << std::endl;
     }
 
+    ~SharedBatchResources() {
+        for (auto s: collapsed_split_sets) corax_utree_splitset_destroy(s);
+    }
+
     /**
      * The target factor that the au_test_factors should have. Since thread groups are responsible with allocating
      * and freeing their AuTest instance, this factor can be increased from the outside to make thread groups increase

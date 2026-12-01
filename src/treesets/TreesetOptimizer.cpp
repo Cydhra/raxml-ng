@@ -172,8 +172,9 @@ BatchTask TreesetOptimizer::next_work_unit() {
 
 void TreesetOptimizer::initialize_resources(const SmartBarrier &global_barrier) {
     LOG_INFO_TS << "Generating " << NUM_DONOR_TREE << " parsimony trees upfront." << std::endl;
-    shared_batch_resources->get_parsimony_source().ensure(instance, global_barrier, 1, ParallelContext::local_group_id(),
-                                                  ParallelContext::local_thread_id(), NUM_DONOR_TREE);
+    shared_batch_resources->get_parsimony_source().ensure(instance, global_barrier, 1,
+                                                          ParallelContext::local_group_id(),
+                                                          ParallelContext::local_thread_id(), NUM_DONOR_TREE);
 
     if (ParallelContext::local_group_id() + ParallelContext::local_thread_id() == 0) {
         const auto throughput_bound = 1.0 / shared_batch_resources->get_parsimony_source().amortized_time(1);
@@ -184,12 +185,13 @@ void TreesetOptimizer::initialize_resources(const SmartBarrier &global_barrier) 
 
     LOG_INFO_TS << "Generating " << target_tree_count << " split-informed parsimony trees." << std::endl;
     shared_batch_resources->get_parsimony_resample_source().generate(instance, global_barrier,
-                                                                 ParallelContext::num_groups(),
-                                                                 ParallelContext::local_group_id(), target_tree_count);
+                                                                     ParallelContext::num_groups(),
+                                                                     ParallelContext::local_group_id(),
+                                                                     target_tree_count);
 
     LOG_INFO_TS << "Generating " << target_tree_count << " split-greedy trees." << std::endl;
     shared_batch_resources->get_greedy_split_source().generate(instance, global_barrier, ParallelContext::num_groups(),
-                                                              ParallelContext::local_group_id(), target_tree_count);
+                                                               ParallelContext::local_group_id(), target_tree_count);
 }
 
 void TreesetOptimizer::run() {
@@ -208,7 +210,7 @@ void TreesetOptimizer::run() {
             LOG_INFO << "greedy";
             break;
     }
-    LOG_INFO  << std::endl;
+    LOG_INFO << std::endl;
     LOG_INFO << "EBG Gate Margin: " << opts.gate_margin << std::endl;
     LOG_INFO << std::endl;
 
@@ -261,7 +263,7 @@ std::vector<Tree> TreesetOptimizer::get_plausible_trees() const {
     }
 
     // make sure the tip mapping is correct
-    for (auto &tree : plausible_set) {
+    for (auto &tree: plausible_set) {
         tree.reset_tip_ids(shared_batch_resources->get_msa().taxon_id_map());
     }
 
