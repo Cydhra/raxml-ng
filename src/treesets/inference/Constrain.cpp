@@ -2,45 +2,6 @@
 
 #include "../batch/SharedBatchResources.hpp"
 
-static std::optional<Tree> get_reverse_backbone(const TreeInfo &tree) {
-    // obtain the topology with negative branch lengths to invert the order of branch lengths.
-    Tree constraint = tree.tree();
-
-    // threshold for the reverse-backbone
-    constexpr auto cutoff_threshold = RAXML_BRLEN_MIN;
-
-    const auto tip_list = constraint.tip_labels_list();
-    const auto tip_id_map = constraint.tip_ids();
-    NameList remove_list;
-
-    for (auto &label: tip_list) {
-        const auto tip_id = tip_id_map.at(label);
-        assert(CORAX_UTREE_IS_TIP(constraint.pll_utree().nodes[tip_id]));
-        if (constraint.pll_utree().nodes[tip_id]->length > cutoff_threshold + CORAX_ONE_EPSILON) {
-            remove_list.push_back(label);
-        }
-    }
-
-    // at least 4 tips need to remain in the dataset
-    if (remove_list.size() >= tip_list.size() - 3) {
-        return std::nullopt;
-    }
-
-    // if we aren't removing any tips, the constraint is too restrictive
-    if (remove_list.size() < 3) {
-        return std::nullopt;
-    }
-
-    constraint.remove_tips(remove_list);
-
-    // TODO verify that we do not obtain a constraint containing all or no branches, but only a certain portion are in
-    //  the constraint.
-
-    constraint.collapse_long_branches(cutoff_threshold * 2);
-
-    return constraint;
-}
-
 namespace {
     struct Clade {
         double diameter;
