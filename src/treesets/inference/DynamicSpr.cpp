@@ -51,7 +51,7 @@ void DynamicSpr::do_optimize(std::optional<TreeInfo> &tree, const unsigned int t
         LOG_PROGRESS(old_loglh) << round_name <<
             " spr round " << iter << " (radius: " << spr_params.radius_max << ") for tree #" << tree_id << endl;
 
-        loglh = tree_info.spr_round(spr_params);
+        tree_info.spr_round(spr_params);
         /* optimize ALL branches */
         loglh = tree_info.optimize_branches(1.0, 1);
 
