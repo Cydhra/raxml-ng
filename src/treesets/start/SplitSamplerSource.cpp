@@ -107,15 +107,15 @@ TreeList SplitSamplerSource::generate_candidates(const RaxmlInstance &,
                 }
             }
 
-            auto try_add = [&](const CandidateSplit &candidate) {
+            auto try_add = [&](CandidateSplit &candidate) {
                 if (selected.size() >= max_splits) {
                     return;
                 }
 
-                for (const auto &existing: selected) {
+                for (auto &existing: selected) {
                     if (existing.words == candidate.words ||
-                        !corax_utree_split_compatible(const_cast<corax_split_base_t *>(existing.words.data()),
-                                                      const_cast<corax_split_base_t *>(candidate.words.data()),
+                        !corax_utree_split_compatible(existing.words.data(),
+                                                      candidate.words.data(),
                                                       words_per_split, tip_count)) {
                         return;
                     }
@@ -125,7 +125,7 @@ TreeList SplitSamplerSource::generate_candidates(const RaxmlInstance &,
             };
 
             // Primary pass: greedily prefer splits seen in the fixed ML set.
-            for (const auto &candidate: split_pool) {
+            for (auto &candidate: split_pool) {
                 if (candidate.ml_frequency > 0) {
                     try_add(candidate);
                 }
@@ -202,7 +202,7 @@ Tree SplitSamplerSource::materialize_candidate(const std::vector<CandidateSplit>
         c_tip_labels[i] = tip_labels[i].c_str();
     }
 
-    corax_split_system_t split_system{};
+    corax_split_system_t split_system;
     split_system.split_count = static_cast<unsigned int>(selected.size());
     split_system.max_support = 1.0;
     split_system.support = nullptr;
