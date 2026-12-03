@@ -610,13 +610,13 @@ private:
     /**
      * The selected model for the distribution mean. It can either be `get_normal_mean` or `get_ratio_mean`.
      */
-    double (Bandit::*mean)() const = &Bandit::get_ratio_mean;
+    double (Bandit::*mean)() const = &Bandit::get_normal_mean;
 
     /**
      * The selected model for standard deviation. Can be either `get_ratio_deviation` or `get_smart_deviation` which
      * is a proxy for `get_normal_variance` that switches to Median Absolute Deviation transparently.
      */
-    double (Bandit::*deviation)() const = &Bandit::get_ratio_deviation;
+    double (Bandit::*deviation)() const = &Bandit::get_normal_smart_deviation;
 
     /**
      * The selected model for confidence value.
