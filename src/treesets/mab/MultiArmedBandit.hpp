@@ -161,23 +161,8 @@ public:
 
         current_bandit.take_measurement(batch, iterations_completed);
 
-        // if the current bandit is not the best one, check if the best one has to be updated
-        if (&current_bandit.get_parameters() != &this->bandits[best_known_bandit].get_parameters() && !std::isnan(
-                this->bandits[best_known_bandit].get_normal_mean())) {
-            if (current_bandit.get_throughput_mean() > this->bandits[best_known_bandit].get_throughput_mean()) {
-                // find which index is the current bandit. We cannot rely on the cursor since that has been advanced by
-                // concurrent batch groups
-                auto cursor = std::find_if(this->bandits.begin(), this->bandits.end(),
-                                           [&current_bandit](const Bandit<Heuristic> &element) {
-                                               return element.get_parameters() == current_bandit.get_parameters();
-                                           });
-                if (cursor != this->bandits.end()) {
-                    best_known_bandit = std::distance(this->bandits.begin(), cursor);
-                } else {
-                    LOG_WARN << "measured bandit is not in list" << std::endl;
-                }
-            }
-        }
+        // check if the best one has to be updated
+        update_best_bandit(exclusive_lock);
 
         // if this completes an iteration, update the counter for calculating confidence thresholds
         if (iteration_completed) {
@@ -219,21 +204,7 @@ public:
 
         if (this->best_known_bandit == bandit_id) {
             // find new next best bandit
-            auto new_best = std::max_element(this->bandits.begin(), this->bandits.end(),
-                                             [](const Bandit<Heuristic> &a, const Bandit<Heuristic> &b) {
-                                                 return !a.participating || (
-                                                            b.participating && b.get_normal_mean() > a.
-                                                            get_normal_mean());
-                                             });
-
-            auto index = std::distance(this->bandits.begin(), new_best);
-
-            // if the new best one is not participating, no bandit is participating anymore
-            if (!this->bandits[index].participating) {
-                return false;
-            }
-
-            this->best_known_bandit = index;
+            return update_best_bandit(exclusive_lock);
         }
 
         return true;
@@ -269,6 +240,26 @@ private:
      * It also guards measurement against concurrent modification that would happen if two measurements arrived at once.
      */
     std::unique_ptr<std::shared_mutex> selection_mutex = std::make_unique<std::shared_mutex>();
+
+    bool update_best_bandit(std::lock_guard<std::shared_mutex> &) {
+        auto new_best = std::max_element(this->bandits.begin(), this->bandits.end(),
+                                         [](const Bandit<Heuristic> &a, const Bandit<Heuristic> &b) {
+                                             return !a.participating
+                                                    || (a.num_samples() == 0 && b.participating)
+                                                    || (b.participating && b.get_throughput_mean() > a.
+                                                        get_throughput_mean());
+                                         });
+
+        auto index = static_cast<size_t>(std::distance(this->bandits.begin(), new_best));
+
+        // if the new best one is not participating, no bandit is participating anymore
+        if (!this->bandits[index].participating) {
+            return false;
+        }
+
+        this->best_known_bandit = index;
+        return true;
+    }
 };
 
 
