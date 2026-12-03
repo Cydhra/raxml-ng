@@ -76,7 +76,7 @@ static double clade_diameter(const uintVector &tip_ids, const size_t num_tips, c
     auto diam = 0.0;
     for (size_t x = 0; x < tip_ids.size(); x++) {
         for (size_t y = x + 1; y < tip_ids.size(); y++) {
-            diam = max(diam, distances[tip_ids[x] * num_tips + tip_ids[y]]);
+            diam = std::max(diam, distances[tip_ids[x] * num_tips + tip_ids[y]]);
         }
     }
 
@@ -110,7 +110,7 @@ static int identify_clades(corax_unode_t *node, void *data) {
             corax_unode_t *second_node = nullptr;
             Clade *first = nullptr;
             Clade *second = nullptr;
-            corax_unode_t *parent_node = nullptr;
+            const corax_unode_t *parent_node = nullptr;
 
             // select the two children
             if (right) {
@@ -235,7 +235,7 @@ static int identify_clades(corax_unode_t *node, void *data) {
         }
     } else {
         // tip node
-        auto clade = make_unique<Clade>(0);
+        auto clade = std::make_unique<Clade>(0);
         clade->taxa.push_back(node->node_index);
         node->data = clade.release();
     }
@@ -251,8 +251,8 @@ static std::optional<Tree> lock_clades(const TreeInfo &tree, const SharedBatchRe
     // pre-calculate splits
     unordered_map<unsigned int, corax_split_t> node_to_split;
     std::vector<corax_unode_t *> node_map(utree->tip_count - 3);
-    unsigned int split_size = (sizeof(corax_split_base_t) * 8);
-    unsigned int split_len = (num_taxa / split_size)
+    unsigned int split_size = sizeof(corax_split_base_t) * 8;
+    unsigned int split_len = num_taxa / split_size
                              + (num_taxa % (sizeof(corax_split_base_t) * 8) > 0);
 
     corax_split_t *splits = corax_utree_split_create(utree->vroot, utree->tip_count, node_map.data());
@@ -274,16 +274,16 @@ static std::optional<Tree> lock_clades(const TreeInfo &tree, const SharedBatchRe
     // do not lock the entire tree or leave it unconstrained
     if (state.keep_taxa.size() < 4) {
         corax_utree_destroy(utree, nullptr);
-        return nullopt;
+        return std::nullopt;
     }
 
-    assert(state.subtrees.size() > 0);
+    assert(!state.subtrees.empty());
 
     // build a new root node from the first three clades
     corax_unode_t *new_root = nullptr;
 
     // keep an entry into the old graph. We cannot use the old vroot, because it could be contracted during a prune.
-    corax_unode_t *old_graph_entry;
+    corax_unode_t *old_graph_entry = nullptr;
 
     if (state.subtrees.size() == 1) {
         corax_utree_bisect(state.subtrees.front(), &new_root, &old_graph_entry);

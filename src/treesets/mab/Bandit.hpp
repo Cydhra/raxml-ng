@@ -113,8 +113,8 @@ public:
     Bandit *with_greedy_confidence() {
         this->mean = &Bandit::get_normal_mean;
         this->deviation = &Bandit::get_normal_smart_deviation;
-        this->upper_confidence = &Bandit<Heuristic>::get_confidence_greedy;
-        this->selection_policy = &Bandit<Heuristic>::is_worse_greedily;
+        this->upper_confidence = &Bandit::get_confidence_greedy;
+        this->selection_policy = &Bandit::is_worse_greedily;
         this->explain = &Bandit::explain_greedy_policy;
         return this;
     }
@@ -334,7 +334,7 @@ private:
      * sample variance depending on how many measurements are available.
      */
     [[nodiscard]] double get_normal_variance() const {
-        const double mean = get_normal_mean();
+        const double estimate_mean = get_normal_mean();
         double variance_sum = this->initial_variance;
 
         // calculate participation of the estimator, gradually replacing it with actual measurements
@@ -346,7 +346,7 @@ private:
         for (auto &sample: this->samples) {
             const double sample_throughput = static_cast<double>(sample.plausible_trees) / static_cast<double>(sample.
                                                  time_spent);
-            variance_sum += (mean - sample_throughput) * (mean - sample_throughput);
+            variance_sum += (estimate_mean - sample_throughput) * (estimate_mean - sample_throughput);
         }
 
         return variance_sum / (this->samples.size() + weight);
@@ -529,7 +529,7 @@ private:
     void take_measurement(const TunedBatch &batch, const unsigned int iterations_completed) {
         // if we have no other samples yet, we initialize the variance estimate by overestimating it intentionally
         if (samples.empty()) {
-            const auto mean = static_cast<double>(batch.get_plausible_tree_count()) / static_cast<double>(batch.
+            const auto estimate_mean = static_cast<double>(batch.get_plausible_tree_count()) / static_cast<double>(batch.
                                   elapsed_wall_time());
             constexpr auto worst_case = 0.0;
             const auto best_case = static_cast<double>(batch.get_batch_size()) / static_cast<double>(batch.
@@ -537,8 +537,8 @@ private:
 
             auto over_estimated_variance = 0.0;
             // sample mean is equal to sample, so the measured sample has contribution 0
-            over_estimated_variance += (mean - worst_case) * (mean - worst_case);
-            over_estimated_variance += (mean - best_case) * (mean - best_case);
+            over_estimated_variance += (estimate_mean - worst_case) * (estimate_mean - worst_case);
+            over_estimated_variance += (estimate_mean - best_case) * (estimate_mean - best_case);
 
             // initialize variance with an estimate that overestimates it by the maximum amount obtained from one sample
             // and two extreme value.
@@ -549,7 +549,7 @@ private:
         const auto tree_times = batch.per_tree_time();
         auto inverse_times = std::vector<double>(tree_times.size());
         for (unsigned int i = 0; i < tree_times.size(); ++i) {
-            inverse_times[i] = (1.0 / static_cast<double>(tree_times[i]));
+            inverse_times[i] = 1.0 / static_cast<double>(tree_times[i]);
         }
 
         this->samples.emplace_back(batch.elapsed_wall_time(), batch.get_plausible_tree_count(), batch.get_batch_size(),

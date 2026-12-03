@@ -49,7 +49,7 @@ protected:
      *
      * @param opts parsed command line options with defaults and user-mandated search parameters
      */
-    spr_round_params auto_configure(const Options &opts) const {
+    [[nodiscard]] spr_round_params auto_configure(const Options &opts) const {
         spr_round_params spr_params{};
 
         // update options according to MetaParameters:

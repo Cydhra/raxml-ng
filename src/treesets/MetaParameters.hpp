@@ -15,7 +15,7 @@ enum TreeSourceType {
  * be applied to TunedBatches to configure the tree inference.
  */
 struct MetaParameters {
-    TreeSourceType treeSource = TreeSourceType::Parsimony;
+    TreeSourceType treeSource = Parsimony;
 
     /**
      * Number of top topologies to keep during SPR rounds. If lower, the SPR rounds perform substantially less

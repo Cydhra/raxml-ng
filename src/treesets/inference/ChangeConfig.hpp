@@ -91,7 +91,7 @@ protected:
 class ResetModel : public ChangeConfig {
 public:
     ResetModel(const std::string &batch_name, std::unique_ptr<InferenceHeuristic> inner,
-               const std::shared_ptr<SharedBatchResources> &resources, unsigned num_trees, unsigned threads_per_worker,
+               const std::shared_ptr<SharedBatchResources> &resources, const unsigned num_trees, const unsigned threads_per_worker,
                const std::shared_ptr<PartitionAssignmentList> &part_assignments,
                std::shared_ptr<ModelMap> initial_model)
         : ChangeConfig(batch_name, std::move(inner), resources, num_trees, threads_per_worker, part_assignments),

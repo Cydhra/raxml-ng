@@ -4,7 +4,7 @@
 #include "mab/DynamicMAB.hpp"
 
 void TreesetOptimizer::initialize_bandits(const double maximum_success) {
-    const auto starting_trees = make_shared<MultiArmedBandit<MetaParameters> >();
+    const auto starting_trees = std::make_shared<MultiArmedBandit<MetaParameters> >();
     starting_trees->emplace_back("Parsimony", MetaParameters(), maximum_success);
     if (shared_batch_resources->get_parsimony_resample_source().total_trees() >= this->batch_queue.get_batch_size()) {
         starting_trees->emplace_back("Constrained-Parsimony",
@@ -20,16 +20,16 @@ void TreesetOptimizer::initialize_bandits(const double maximum_success) {
     const auto adaptive_radius = pythia_score >= 0.0
                                      ? Optimizer::adaptive_radius(pythia_score)
                                      : DEFAULT_ADAPTIVE_RADIUS;
-    const auto small_radius = static_cast<unsigned int>(max(static_cast<signed int>(adaptive_radius) - 5, 5));
-    const auto very_small_radius = static_cast<unsigned int>(max(static_cast<signed int>(adaptive_radius) - 10, 5));
+    const auto small_radius = static_cast<unsigned int>(std::max(static_cast<signed int>(adaptive_radius) - 5, 5));
+    const auto very_small_radius = static_cast<unsigned int>(std::max(static_cast<signed int>(adaptive_radius) - 10, 5));
 
 
-    auto nni_mab = make_shared<MultiArmedBandit<MetaParameters> >();
+    auto nni_mab = std::make_shared<MultiArmedBandit<MetaParameters> >();
     nni_mab->emplace_back("NNI,DoModel", MetaParameters().with_nni_round(true).with_first_model(true), maximum_success);
     nni_mab->emplace_back("NNI,NoModel", MetaParameters().with_nni_round(true), maximum_success);
     this->mab.register_new_successor(1, "NNI", std::move(nni_mab));
 
-    auto light_mab = make_shared<MultiArmedBandit<MetaParameters> >();
+    auto light_mab = std::make_shared<MultiArmedBandit<MetaParameters> >();
     light_mab->emplace_back("Greedy,NoModel,2spr",
                             MetaParameters().with_topk(1).with_first_model(false).with_fast_rounds(2).with_radius(
                                 adaptive_radius), maximum_success);
@@ -46,7 +46,7 @@ void TreesetOptimizer::initialize_bandits(const double maximum_success) {
 
     // low radius heuristics
     if (small_radius < adaptive_radius) {
-        auto low_mab = make_shared<MultiArmedBandit<MetaParameters> >();
+        auto low_mab = std::make_shared<MultiArmedBandit<MetaParameters> >();
         low_mab->emplace_back("Greedy,2spr,low",
                               MetaParameters().with_topk(1).with_first_model(true).with_fast_rounds(2).with_radius(
                                   small_radius), maximum_success);
@@ -64,7 +64,7 @@ void TreesetOptimizer::initialize_bandits(const double maximum_success) {
         this->mab.register_new_successor(2, "LowRadius", std::move(low_mab));
     }
 
-    auto constrained_mab = make_shared<MultiArmedBandit<MetaParameters> >();
+    auto constrained_mab = std::make_shared<MultiArmedBandit<MetaParameters> >();
     constrained_mab->emplace_back("Greedy,DoModel,2spr,NNI,Constrained",
                                   MetaParameters().with_topk(1).with_first_model(true).with_fast_rounds(2).
                                   with_radius(adaptive_radius).with_nni_round(true).with_constrain(true),
@@ -81,7 +81,7 @@ void TreesetOptimizer::initialize_bandits(const double maximum_success) {
     }
     this->mab.register_new_successor(2, "Constrained", std::move(constrained_mab));
 
-    auto dynamic_mab = make_shared<MultiArmedBandit<MetaParameters> >();
+    auto dynamic_mab = std::make_shared<MultiArmedBandit<MetaParameters> >();
     if (small_radius < adaptive_radius) {
         dynamic_mab->emplace_back("Greedy,DoModel,Dynamic,low",
                                   MetaParameters().with_topk(1).with_first_model(true).with_radius(small_radius).
@@ -104,13 +104,13 @@ void TreesetOptimizer::initialize_bandits(const double maximum_success) {
     this->mab.register_new_successor(4, "Dynamic", std::move(dynamic_mab));
 
     // fallbacks
-    auto fallback_fast_mab = make_shared<MultiArmedBandit<MetaParameters> >();
+    auto fallback_fast_mab = std::make_shared<MultiArmedBandit<MetaParameters> >();
     fallback_fast_mab->emplace_back("Fast-Raxml",
                                     MetaParameters().with_fallback_fast_raxml(true).with_final_model(false),
                                     maximum_success);
     this->mab.register_new_successor(5, "Fallback-Fast", std::move(fallback_fast_mab));
 
-    auto fallback_adaptive_mab = make_shared<MultiArmedBandit<MetaParameters> >();
+    auto fallback_adaptive_mab = std::make_shared<MultiArmedBandit<MetaParameters> >();
     fallback_adaptive_mab->emplace_back("Adaptive-Raxml",
                                         MetaParameters().with_fallback_adaptive(true).with_final_model(false),
                                         maximum_success);
@@ -158,7 +158,7 @@ BatchTask TreesetOptimizer::next_work_unit() {
                                                               pool.threads_per_task());
     current_batch.update_meta_parameters(parameters);
 
-    BatchTask runner = [this, &parameters, &current_batch](TaskGroup &context, const unsigned int worker_id,
+    BatchTask runner = [this, &parameters, &current_batch](const TaskGroup &context, const unsigned int worker_id,
                                                            const unsigned int thread_id) {
         if (!this->run_batch(current_batch, context, worker_id, thread_id)) {
             if (context.is_group_leader(worker_id, thread_id)) {
@@ -215,7 +215,7 @@ void TreesetOptimizer::run() {
     LOG_INFO << std::endl;
 
     auto global_barrier = SmartBarrier(pool.num_threads_total());
-    auto initializing_function = [this, &global_barrier]() {
+    auto initializing_function = [this, &global_barrier] {
         this->initialize_resources(global_barrier);
     };
 

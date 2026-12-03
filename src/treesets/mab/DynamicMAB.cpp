@@ -13,12 +13,12 @@ static void register_mapping(std::unordered_map<MetaParameters, size_t> &outer_m
 }
 
 void DynamicMAB::register_new_arm(const std::string &name, const OuterArm &new_arm) {
-    std::lock_guard<std::shared_mutex> exclusive(*this->modification_lock);
+    std::lock_guard exclusive(*this->modification_lock);
     this->guarded_register_new_arm(name, new_arm, exclusive);
 }
 
 template<class Heuristic>
-static void apply_policy(BanditPolicy policy, Bandit<Heuristic> &bandit) {
+static void apply_policy(const BanditPolicy policy, Bandit<Heuristic> &bandit) {
     switch (policy) {
         case BanditPolicy::normal:
             bandit.with_normal_distribution();
@@ -49,18 +49,18 @@ void DynamicMAB::guarded_register_new_arm(const std::string &name, const OuterAr
 
 void DynamicMAB::add_bandit_to_arm(const Bandit<OuterArm> &arm, const size_t outer_id, MetaParameters &new_parameters,
                                    const std::string &name) {
-    std::lock_guard<std::shared_mutex> exclusive(*this->modification_lock);
+    std::lock_guard exclusive(*this->modification_lock);
     this->guarded_add_bandit_to_arm(arm, outer_id, new_parameters, name, exclusive);
 }
 
-void DynamicMAB::guarded_add_bandit_to_arm(const Bandit<OuterArm> &arm, size_t outer_id, MetaParameters &new_parameters, const std::string &name, std::lock_guard<std::shared_mutex> &exclusive) {
+void DynamicMAB::guarded_add_bandit_to_arm(const Bandit<OuterArm> &arm, const size_t outer_id, MetaParameters &new_parameters, const std::string &name, std::lock_guard<std::shared_mutex> &exclusive) {
     const auto inner_id = arm.get_parameters()->emplace_back(name, new_parameters, upper_bound);
     apply_policy(this->policy, arm.get_parameters()->get_bandit(inner_id));
     register_mapping(outer_mapping, inner_mapping, new_parameters, outer_id, inner_id, exclusive);
 }
 
 void DynamicMAB::register_new_successor(const unsigned int level, const std::string &&name, const OuterArm &&new_arm) {
-    std::lock_guard<std::shared_mutex> exclusive(*this->modification_lock);
+    std::lock_guard exclusive(*this->modification_lock);
     successors.emplace_back(level, name, new_arm);
 }
 
@@ -96,12 +96,11 @@ void DynamicMAB::take_measurement(const TunedBatch &batch) {
 }
 
 void DynamicMAB::disable_bandit(const MetaParameters &parameters) {
-    std::lock_guard<std::shared_mutex> exclusive(*this->modification_lock);
+    std::lock_guard exclusive(*this->modification_lock);
     const auto outer_bandit_id = this->outer_mapping.at(parameters);
     const auto &outer_bandit = this->hierarchical_mab.get_bandit(outer_bandit_id);
 
     const auto inner_bandit_id = this->inner_mapping.at(parameters);
-
     if (!outer_bandit.get_parameters()->disable_bandit(inner_bandit_id)) {
         if (!this->hierarchical_mab.disable_bandit(outer_bandit_id)) {
             add_next_successor(exclusive);
@@ -118,7 +117,7 @@ double DynamicMAB::get_upper_bound() const {
 }
 
 void DynamicMAB::check_update() {
-    std::lock_guard<std::shared_mutex> exclusive(*this->modification_lock);
+    std::lock_guard exclusive(*this->modification_lock);
     // check if we have more than a trivial amount of data, if the success rate is low, and we had at least 4 batches since the last modification
     if (last_mab_modification + MIN_PAUSE_BETWEEN_MODIFICATIONS < hierarchical_mab.get_iterations_completed() &&
         hierarchical_mab.get_best_bandit().num_samples() >= 4) {

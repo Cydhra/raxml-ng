@@ -43,7 +43,7 @@ std::deque<Tree>::const_iterator TreeSource::end() const {
 }
 
 ConstTreeRange TreeSource::range(const size_t start, const size_t end) const {
-    return ConstTreeRange(*this, start, end);
+    return {*this, start, end};
 }
 
 size_t TreeSource::total_trees() const {
@@ -63,5 +63,5 @@ size_t ConstTreeRange::size() const {
 }
 
 Tree const &ConstTreeRange::operator[](const size_t index) const {
-    return *(this->source.begin() + index);
+    return *(this->source.begin() + static_cast<long>(index));
 }

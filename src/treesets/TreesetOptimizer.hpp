@@ -8,8 +8,6 @@
 #include "../pool/Threadpool.hpp"
 #include "mab/DynamicMAB.hpp"
 
-using namespace std;
-
 constexpr unsigned int DEFAULT_BATCH_SIZE = 16;
 
 /**
@@ -118,7 +116,7 @@ public:
                                                                        return this->next_work_unit();
                                                                    }, opts.treeset_threads, opts.treeset_workers,
                                                                    opts.treeset_groups)),
-                                                               shared_batch_resources(make_shared<SharedBatchResources>(
+                                                               shared_batch_resources(std::make_shared<SharedBatchResources>(
                                                                    opts.treeset_groups,
                                                                    opts.treeset_workers,
                                                                    opts.treeset_threads,

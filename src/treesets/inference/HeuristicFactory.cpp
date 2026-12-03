@@ -33,6 +33,8 @@ constexpr unsigned int MAX_SLOW_RADIUS = 14;
  * @param num_trees number of trees in the batch
  * @param threads_per_worker number of threads that infer each tree
  * @param part_assignments partition assignment across the threads
+ * @param initial_model model parameters to reset model to if required
+ * @param resources access to shared resources and hyperparameters
  * @return
  */
 static std::unique_ptr<InferenceHeuristic> from_meta_parameters(const MetaParameters &meta_parameters,
@@ -143,7 +145,7 @@ std::unique_ptr<InferenceHeuristic> HeuristicFactory::extend_heuristic(const Met
     MetaParameters delta = new_parameters; // copy everything into the delta
     const bool accept_anything = !old_parameters.any_rounds() || new_parameters.is_fallback();
 
-    // if the new parameters arent a fallback, add whatever is remaining to the bandit, otherwise just do what the
+    // if the new parameters aren't a fallback, add whatever is remaining to the bandit, otherwise just do what the
     // parameters say. If the old parameters accepted starting trees, we also don't need to mind old parameters and simply
     // do what the new_parameters say
     if (!new_parameters.is_fallback()) {

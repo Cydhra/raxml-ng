@@ -57,12 +57,11 @@ TunedBatch &BatchQueue::select_next_batch(const MetaParameters &current_paramete
                 selected_batch = &batch;
                 batch.reuse_attempts = 0;
                 break;
-            } else {
-                batch.reuse_attempts += 1;
+            }
 
-                if (batch.reuse_attempts >= this->max_reuse_attempts) {
-                    this->finalize_batch(batch);
-                }
+            batch.reuse_attempts += 1;
+            if (batch.reuse_attempts >= this->max_reuse_attempts) {
+                this->finalize_batch(batch);
             }
         }
     }
@@ -76,7 +75,7 @@ TunedBatch &BatchQueue::select_next_batch(const MetaParameters &current_paramete
     return *selected_batch;
 }
 
-static unsigned int recount_unfinished_trees(std::deque<TunedBatch> &batches,
+static unsigned int recount_unfinished_trees(const std::deque<TunedBatch> &batches,
                                              std::unordered_set<std::string> unfinished) {
     // this can be subject to race conditions, however we accept it, since it will at worst underestimate the amount of
     // plausible trees from unfinished batches.

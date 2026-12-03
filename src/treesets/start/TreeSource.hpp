@@ -51,6 +51,7 @@ public:
      * @param barrier a barrier for all threads involved in the modification of the reserve counter
      * @param worker_id the worker-id of the local thread, exactly one worker (potentially multiple threads) must have worker id 0
      * @param thread_id the worker-local thread id of the local thread, exactly one thread in each worker must have id 0
+     * @param num_trees how many trees shall be reserved
      */
     unsigned int acquire_reservation(const SmartBarrier &barrier, unsigned int worker_id, unsigned int thread_id, unsigned int num_trees);
 

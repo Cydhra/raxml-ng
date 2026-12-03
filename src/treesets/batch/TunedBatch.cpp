@@ -222,9 +222,9 @@ void TunedBatch::perform_plausibility_check(const Options &opts,
         auto reference_p_count = 0;
 
         // count how many reference trees are plausible
-        for (const auto last = au_test.get_p_values().begin() + resources->get_reference_persite_loglh().size();
-             first != last; ++
-             first) {
+        for (const auto last = au_test.get_p_values().begin() +
+                               static_cast<long>(resources->get_reference_persite_loglh().size()); first != last;
+             ++first) {
             if (*first > SIGNIFICANCE_LEVEL) {
                 reference_p_count += 1;
             }
@@ -240,20 +240,21 @@ void TunedBatch::perform_plausibility_check(const Options &opts,
         if (resources->expected_plausible_reference_trees->load() == -1) {
             auto default_value = -1;
             resources->expected_plausible_reference_trees->compare_exchange_strong(
-                default_value, reference_p_count, memory_order_acq_rel, memory_order_acquire);
+                default_value, reference_p_count, std::memory_order_acq_rel, std::memory_order_acquire);
         }
 
-        if (abs(resources->expected_plausible_reference_trees->load(memory_order_acquire) - reference_p_count) > 1) {
+        if (abs(resources->expected_plausible_reference_trees->load(std::memory_order_acquire) - reference_p_count) >
+            1) {
             LOG_WARN << this->name << ": AU Test found to be instable. Previous plausible count was " <<
-                    resources->expected_plausible_reference_trees->load(memory_order_acquire) << " but we got " <<
+                    resources->expected_plausible_reference_trees->load(std::memory_order_acquire) << " but we got " <<
                     reference_p_count << " trees.";
 
             while (true) {
                 auto target_factor = resources->target_au_test_factor->load();
 
-                if (const auto new_rep_factor = min(rep_factor * 2, 20u); target_factor < new_rep_factor) {
+                if (const auto new_rep_factor = std::min(rep_factor * 2, 20u); target_factor < new_rep_factor) {
                     if (resources->target_au_test_factor->compare_exchange_strong(
-                        target_factor, new_rep_factor, memory_order_acq_rel, memory_order_acquire)) {
+                        target_factor, new_rep_factor, std::memory_order_acq_rel, std::memory_order_acquire)) {
                         LOG_WARN << " Updated to replicate factor " << new_rep_factor << std::endl;
 
                         // reset plausible ref tree count to be reevaluated after we reset the AU test
@@ -292,7 +293,7 @@ void TunedBatch::perform_plausibility_check(const Options &opts,
 
 void TunedBatch::update_meta_parameters(const MetaParameters &new_parameters) {
     // do not inherit model if we optimize it anyway to avoid bias
-    auto initial_model = make_shared<ModelMap>();
+    auto initial_model = std::make_shared<ModelMap>();
 
     if (!this->heuristic) {
         this->heuristic = HeuristicFactory::build_heuristic(new_parameters, name, get_batch_size(),
@@ -422,7 +423,7 @@ unsigned int TunedBatch::elapsed_wall_time() const {
     // multiply amortized au time with the number of trees that each thread has to compute bootstraps for.
     // this way, we get an estimate of the wall-time spent on the AU test under the precondition that the AU test is already
     // initialized.
-    const auto au_tests_per_thread = max(1u, this->batch_size / (num_workers * threads_per_worker));
+    const auto au_tests_per_thread = std::max(1u, this->batch_size / (num_workers * threads_per_worker));
 
     return (static_cast<unsigned int>(this->start_tree_time) + this->heuristic->get_total_wall_time()) / (
                num_workers * threads_per_worker) + this->amortized_au_wall_time * au_tests_per_thread;

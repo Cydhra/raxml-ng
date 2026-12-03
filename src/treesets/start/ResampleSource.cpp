@@ -9,7 +9,7 @@ SplitList ResampleSource::extract_splits(const Tree &tree, const bool normalize)
         return result;
 
     const auto tip_count = static_cast<unsigned int>(tree.num_tips());
-    const auto bits_per_word = static_cast<unsigned int>(sizeof(corax_split_base_t) * 8);
+    constexpr auto bits_per_word = static_cast<unsigned int>(sizeof(corax_split_base_t) * 8);
     const auto words_per_split = tip_count / bits_per_word +
                                  static_cast<unsigned int>(tip_count % bits_per_word != 0);
     const PllSplitSharedPtr splits(corax_utree_split_create(&tree.pll_utree_root(), tip_count, nullptr),
@@ -46,8 +46,8 @@ bool ResampleSource::has_majority_split(
         const auto &topology = donor_topologies[donor_id];
         for (std::size_t offset = 0; offset < topology.size(); offset += words_per_split) {
             std::vector split(
-                topology.begin() + offset,
-                topology.begin() + offset + words_per_split);
+                topology.begin() + static_cast<long>(offset),
+                topology.begin() + static_cast<long>(offset) + static_cast<long>(words_per_split));
             ++frequencies[std::move(split)];
         }
     }

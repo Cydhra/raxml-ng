@@ -372,6 +372,7 @@ protected:
      * Perform the AU test on the trees in the batch, as well as the supplied reference trees,
      * but backup the model before, optimize the model fully, and then restore the original model.
      *
+     * @param opts command line options
      * @param initialized if false, the au_test instance is not initialized and memory will be allocated, and the
      *                    reference trees included in the bootstrap. Otherwise, only the batch trees are included.
      * @param context task group context

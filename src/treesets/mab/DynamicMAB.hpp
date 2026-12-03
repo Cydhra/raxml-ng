@@ -198,6 +198,7 @@ protected:
      * @param outer_id id of the existing second-level bandit
      * @param new_parameters new parameter object for a new first-level bandit
      * @param name name of the new first-level bandit
+     * @param exclusive proof that the caller holds an exclusive lock on the MAB
      */
     void guarded_add_bandit_to_arm(const Bandit<OuterArm> &arm, size_t outer_id, MetaParameters &new_parameters,
                            const std::string &name, std::lock_guard<std::shared_mutex> &exclusive);

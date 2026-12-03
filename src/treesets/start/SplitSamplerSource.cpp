@@ -208,7 +208,7 @@ Tree SplitSamplerSource::materialize_candidate(const std::vector<CandidateSplit>
     split_system.support = nullptr;
     split_system.splits = split_view.data();
 
-    std::unique_ptr<corax_consensus_utree_t, decltype(&corax_utree_consensus_destroy)> materialized(
+    const std::unique_ptr<corax_consensus_utree_t, decltype(&corax_utree_consensus_destroy)> materialized(
         corax_utree_from_splits(
             &split_system,
             static_cast<unsigned int>(num_labels),
@@ -224,7 +224,7 @@ Tree SplitSamplerSource::materialize_candidate(const std::vector<CandidateSplit>
 
     // The cloned nodes contain non-owning consensus-data pointers. Clear them
     // before the temporary CORAX consensus object is destroyed.
-    auto &utree = const_cast<corax_utree_t &>(result.pll_utree());
+    const auto &utree = const_cast<corax_utree_t &>(result.pll_utree());
     for (std::size_t node_id = 0; node_id < utree.tip_count + utree.inner_count; ++node_id) {
         auto *node = utree.nodes[node_id];
         if (!node) {

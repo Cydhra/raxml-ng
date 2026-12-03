@@ -8,8 +8,6 @@
 #include "TreeSource.hpp"
 #include "../util/EbgGate.hpp"
 
-using namespace std;
-
 Tree generate_parsimony_tree(const RaxmlInstance &instance,
                              int random_seed,
                              bool bootstrap,
@@ -48,7 +46,7 @@ protected:
      * EBG-gate that deactivates the tree source if the generated trees cannot reproduce the expected bootstrap
      * distribution of split frequencies.
      */
-    shared_ptr<EbgGate> gate;
+    std::shared_ptr<EbgGate> gate;
 
     /**
      * Best ML tree from reference set to use for labels

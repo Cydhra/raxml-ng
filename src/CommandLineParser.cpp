@@ -840,7 +840,7 @@ void CommandLineParser::parse_options(int argc, char** argv, Options &opts)
         break;
 
       case 5: /* starting tree */
-        optarg_tree = strdup(optarg);
+        optarg_tree = optarg;
         break;
 
       case 6: /* set prefix for output files */
@@ -1774,11 +1774,13 @@ void CommandLineParser::parse_options(int argc, char** argv, Options &opts)
         }
         break;
       case 88: /* reference trees (for treeset) */
-        optarg_tree = strdup(optarg);
+        optarg_tree = optarg;
         opts.topology_opt_method = TopologyOptMethod::none;
         break;
       case 89: /* gate margin */
-        sscanf(optarg, "%lg", &opts.gate_margin);
+        if (sscanf(optarg, "%lg", &opts.gate_margin) != 1) {
+          throw InvalidOptionValueException("Invalid gate margin: " + string(optarg) + ". Please enter a decimal number.");
+        }
         break;
       default:
         throw  OptionException("Internal error in option parsing");

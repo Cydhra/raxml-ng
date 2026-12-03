@@ -82,7 +82,7 @@ public:
      * @param candidates mutable list of candidate
      * @return
      */
-    TreeList gate_and_rank(TreeList candidates);
+    TreeList gate_and_rank(TreeList candidates) const;
 
 protected:
     /**

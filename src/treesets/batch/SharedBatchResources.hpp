@@ -32,20 +32,20 @@ public:
                          const unsigned int batch_size,
                          unsigned int seed,
                          const double pythia_score) : msa(msa),
-                                                      tip_msa_idmap(make_shared<IDVector>(tip_msa_idmap)),
-                                                      reference_ml_trees(make_shared<TreeList>(initial_ml_trees)),
+                                                      tip_msa_idmap(std::make_shared<IDVector>(tip_msa_idmap)),
+                                                      reference_ml_trees(std::make_shared<TreeList>(initial_ml_trees)),
                                                       reference_persite_loglh(
-                                                          make_shared<std::vector<std::vector<doubleVector> > >(
+                                                          std::make_shared<std::vector<std::vector<doubleVector> > >(
                                                               reference_persite_loglh)),
-                                                      gate(make_shared<EbgGate>(
+                                                      gate(std::make_shared<EbgGate>(
                                                           opts, baseline_tree, this->reference_ml_trees)),
-                                                      parsimony_source(make_shared<ParsimonySource>(seed)),
+                                                      parsimony_source(std::make_shared<ParsimonySource>(seed)),
                                                       constrained_parsimony_sampling(
-                                                          make_shared<ParsimonySamplerSource>(
+                                                          std::make_shared<ParsimonySamplerSource>(
                                                               parsimony_source, gate, seed, initial_ml_trees,
                                                               baseline_tree)),
                                                       greedy_split_sampling(
-                                                          make_shared<SplitSamplerSource>(
+                                                          std::make_shared<SplitSamplerSource>(
                                                               parsimony_source, gate, seed, initial_ml_trees,
                                                               baseline_tree)) {
         // prepare a dummy matrix with empty vectors to correctly initialize the AU-Test. These dummy vectors
@@ -63,25 +63,25 @@ public:
         }
 
         // configure options for the raxml-fast optimizer
-        fast_options = make_shared<Options>(opts);
+        fast_options = std::make_shared<Options>(opts);
         fast_options->topology_opt_method = TopologyOptMethod::simplified;
         fast_options->stopping_rule = StoppingRule::kh_mult;
         fast_options->nofiles_mode = true;
         fast_options->num_searches = batch_size;
 
-        adaptive_options = make_shared<Options>(opts);
+        adaptive_options = std::make_shared<Options>(opts);
         adaptive_options->topology_opt_method = TopologyOptMethod::adaptive;
         adaptive_options->stopping_rule = StoppingRule::none;
         adaptive_options->nofiles_mode = true;
         adaptive_options->num_searches = batch_size;
 
         // initialize an optimizer and checkpoint manager for raxml-fast.
-        fast_optimizer = make_shared<Optimizer>(*fast_options);
-        adaptive_optimizer = make_shared<Optimizer>(*adaptive_options);
-        checkpoint_manager = make_shared<CheckpointManager>(*fast_options);
-        adaptive_checkpoint_manager = make_shared<CheckpointManager>(*adaptive_options);
+        fast_optimizer = std::make_shared<Optimizer>(*fast_options);
+        adaptive_optimizer = std::make_shared<Optimizer>(*adaptive_options);
+        checkpoint_manager = std::make_shared<CheckpointManager>(*fast_options);
+        adaptive_checkpoint_manager = std::make_shared<CheckpointManager>(*adaptive_options);
 
-        fast_stop = make_shared<KHStoppingTest>(msa,
+        fast_stop = std::make_shared<KHStoppingTest>(msa,
                                                 workers_per_group * num_task_groups,
                                                 total_threads,
                                                 true,
@@ -103,7 +103,7 @@ public:
     }
 
     ~SharedBatchResources() {
-        for (auto s: collapsed_split_sets) corax_utree_splitset_destroy(s);
+        for (const auto s: collapsed_split_sets) corax_utree_splitset_destroy(s);
     }
 
     /**
@@ -111,12 +111,12 @@ public:
      * and freeing their AuTest instance, this factor can be increased from the outside to make thread groups increase
      * their AU test size at the next convenient time.
      */
-    std::unique_ptr<atomic_uint> target_au_test_factor = make_unique<atomic_uint>(DEFAULT_FACTOR);
+    std::unique_ptr<std::atomic_uint> target_au_test_factor = std::make_unique<std::atomic_uint>(DEFAULT_FACTOR);
 
     /**
      * How many of the reference trees should be plausible.
      */
-    std::unique_ptr<atomic_int> expected_plausible_reference_trees = make_unique<atomic_int>(-1);
+    std::unique_ptr<std::atomic_int> expected_plausible_reference_trees = std::make_unique<std::atomic_int>(-1);
 
     /**
      * @return the current run's MSA
@@ -308,13 +308,13 @@ protected:
      * A copy of the CLI Options instance, with every option required to run raxml-fast forcibly enabled.
      * This instance is shared with fast_optimizer and local_fast_cm, but they do not own it, so we store it here.
      */
-    shared_ptr<Options> fast_options;
+    std::shared_ptr<Options> fast_options;
 
     /**
      * A copy of the CLI Options instance, with every option required to run raxml-adaptive forcibly enabled.
      * This instance is shared with adaptive_optimizer and local_fast_cm, but they do not own it, so we store it here.
      */
-    shared_ptr<Options> adaptive_options;
+    std::shared_ptr<Options> adaptive_options;
 
     /**
      * An instance of the kh stopping criterion used for raxml-fast. It is used in the optimizer but not owned by it,
@@ -338,13 +338,13 @@ protected:
      * Batch-local instance of the standard RAxML checkpoint manager configured for raxml-fast.
      * This is instanced for the raxml-fast fallback bandit.
      */
-    shared_ptr<CheckpointManager> checkpoint_manager;
+    std::shared_ptr<CheckpointManager> checkpoint_manager;
 
     /**
      * Batch-local instance of the standard RAxML checkpoint manager configured for raxml-fast.
      * This is instanced for the raxml-fast fallback bandit.
      */
-    shared_ptr<CheckpointManager> adaptive_checkpoint_manager;
+    std::shared_ptr<CheckpointManager> adaptive_checkpoint_manager;
 
     /* ***********************
      * Tree sources
@@ -353,27 +353,27 @@ protected:
     /**
      * All splits from the reference trees, precalculated for downstream heuristics
      */
-    vector<corax_split_set_t *> collapsed_split_sets;
+    std::vector<corax_split_set_t *> collapsed_split_sets;
 
     /**
      * EBG gate to reject this source if the generated trees do not approximate the expected distribution of splits.
      */
-    shared_ptr<EbgGate> gate;
+    std::shared_ptr<EbgGate> gate;
 
     /**
      * Global source of parsimony trees, such that trees can be reused for heuristics other than ML.
      */
-    shared_ptr<ParsimonySource> parsimony_source;
+    std::shared_ptr<ParsimonySource> parsimony_source;
 
     /**
      * Global source of parsimony trees built from a constrained and optimized with parsimony SPR.
      */
-    shared_ptr<ParsimonySamplerSource> constrained_parsimony_sampling;
+    std::shared_ptr<ParsimonySamplerSource> constrained_parsimony_sampling;
 
     /**
      * Global source of trees built from compatible splits from a set of reference trees.
      */
-    shared_ptr<SplitSamplerSource> greedy_split_sampling;
+    std::shared_ptr<SplitSamplerSource> greedy_split_sampling;
 
     /* ***********************
      * Hyperparameters
@@ -446,7 +446,7 @@ private:
             auto diam = 0.0;
             for (size_t x = 0; x < tip_ids.size(); x++) {
                 for (size_t y = x + 1; y < tip_ids.size(); y++) {
-                    diam = max(diam, distances[tip_ids[x] * num_tips + tip_ids[y]]);
+                    diam = std::max(diam, distances[tip_ids[x] * num_tips + tip_ids[y]]);
 
                     if (diam > limit) {
                         return diam;
@@ -467,7 +467,7 @@ private:
                 auto first_side = split_ids(s_set, split_id, true);
                 auto second_side = split_ids(s_set, split_id, false);
 
-                const auto clade_diam = min(
+                const auto clade_diam = std::min(
                     clade_diameter(first_side, msa->taxon_count(), patristic_matrix, diameter),
                     clade_diameter(second_side, msa->taxon_count(), patristic_matrix, diameter)
                 );

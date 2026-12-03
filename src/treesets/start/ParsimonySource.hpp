@@ -17,7 +17,7 @@ class ParsimonySource : public TreeSource {
 public:
     explicit ParsimonySource(const int starting_seed) : starting_seed(starting_seed) {}
 
-    bool ensure(const RaxmlInstance &instance, const SmartBarrier &barrier, unsigned int threads_per_worker, unsigned int worker_id, unsigned int thread_id, unsigned int num_trees) override;
+    bool ensure(const RaxmlInstance &instance, const SmartBarrier &barrier, unsigned int threads_per_worker, unsigned int worker_id, unsigned int thread_id, unsigned int required_trees) override;
 
     void copy_tree(Tree &target, unsigned tree_id) const override;
 

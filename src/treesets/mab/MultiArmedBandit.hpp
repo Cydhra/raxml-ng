@@ -46,6 +46,7 @@ public:
      *
      * @param name bandit's name
      * @param parameters the bandit's meta-parameters
+     * @param maximum_success the maximum achievable success (required for greedy policy)
      *
      * @return the unique index of the bandit. This bandit can be identified and retrieved with this index as long as
      * this MAB instance exists.
