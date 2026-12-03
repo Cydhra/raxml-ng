@@ -1,0 +1,3 @@
+# Normalise all text files to LF in the repository and in every working tree,
+# regardless of the client's core.autocrlf setting.
+* text=auto eol=lf
