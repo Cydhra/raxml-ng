@@ -164,8 +164,7 @@ public:
         // if the current bandit is not the best one, check if the best one has to be updated
         if (&current_bandit.get_parameters() != &this->bandits[best_known_bandit].get_parameters() && !std::isnan(
                 this->bandits[best_known_bandit].get_normal_mean())) {
-            if (current_bandit.get_upper_confidence(iterations_completed) > this->bandits[best_known_bandit].
-                get_upper_confidence(iterations_completed)) {
+            if (current_bandit.get_throughput_mean() > this->bandits[best_known_bandit].get_throughput_mean()) {
                 // find which index is the current bandit. We cannot rely on the cursor since that has been advanced by
                 // concurrent batch groups
                 auto cursor = std::find_if(this->bandits.begin(), this->bandits.end(),
