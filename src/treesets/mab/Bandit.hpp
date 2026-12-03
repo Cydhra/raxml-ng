@@ -251,7 +251,7 @@ public:
 
         // see get_upper_confidence
         return mean_throughput + 2 * std_variation * sqrt(
-                   2.0 * log(static_cast<double>(total_samples)) / static_cast<double>(this->samples.size()));
+                   2.0 * log(static_cast<double>(total_samples + 1)) / static_cast<double>(this->samples.size()));
     }
 
     /**
@@ -453,7 +453,7 @@ private:
         // as defined by 10.1016/0196-8858(85)90002-8, formula 4.13 with the choice of `a_(n,i)` = `(log n) / i`,
         // where `n` is the total number of samples, and `i` is the number of samples drawn for this bandit.
         return mean_throughput + std_variation * sqrt(
-                   2.0 * log(static_cast<double>(total_samples)) / static_cast<double>(this->samples.size()));
+                   2.0 * log(static_cast<double>(total_samples + 1)) / static_cast<double>(this->samples.size()));
     }
 
     /**
@@ -467,7 +467,7 @@ private:
 
         // as defined by 10.1023/A:1013689704352, Theorem 1
         return mean_throughput / maximum_success + sqrt(
-                   2.0 * log(static_cast<double>(total_samples)) / static_cast<double>(this->samples.size()));
+                   2.0 * log(static_cast<double>(total_samples + 1)) / static_cast<double>(this->samples.size()));
     }
 
     /**
