@@ -227,7 +227,7 @@ void AuTest::calculate_p_values() {
                                             &d,
                                             &c,
                                             &p_values[tree],
-                                            &error);
+                                            &error_values[tree]);
 
         if (status == AU_MATH_ERROR) {
             LOG_WARN << "p-value for " << tree << ". tree is unstable." << std::endl;
