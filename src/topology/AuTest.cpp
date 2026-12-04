@@ -205,7 +205,7 @@ void AuTest::calculate_p_values() {
     //  to collect them on a master-worker of all worker groups and add them there, and the master will do the AU test
 
     // find the scale closest to 1.0
-    int best_index = 0;
+    size_t best_index = 0;
     double best_score = fabs(1.0 - scales[best_index]);
     for (size_t scale_index = 0; scale_index < scales.size(); scale_index++) {
         if (best_score > fabs(1.0 - scales[scale_index])) {
@@ -216,7 +216,7 @@ void AuTest::calculate_p_values() {
 
     for (unsigned int tree = 0; tree < num_trees; tree++) {
         double d, c;
-        double p_value = 0.0;
+        double error = 0.0;
         const int status = corax_au_p_value(normalized_statistics,
                                             tree,
                                             scales.data(),
@@ -226,15 +226,14 @@ void AuTest::calculate_p_values() {
                                                                         num_replicates[best_index], tree),
                                             &d,
                                             &c,
-                                            &p_value);
+                                            &p_values[tree],
+                                            &error);
 
         if (status == AU_MATH_ERROR) {
             LOG_WARN << "p-value for " << tree << ". tree is unstable." << std::endl;
         }
 
-        p_values[tree] = p_value;
-
-        LOG_DEBUG_TS << "p-value for " << tree << ". tree: " << p_value << std::endl;
+        LOG_DEBUG_TS << "p-value for " << tree << ". tree: " << p_values[tree] << std::endl;
     }
 
     // mark p values as finished

@@ -29,7 +29,7 @@ public:
            const std::vector<std::vector<doubleVector> > &persite_loglh,
            unsigned int num_reps_per_run,
            const unsigned int seed) : AuTest(msa, make_persite_vec(persite_loglh),
-                                    AU_DEFAULT_SCALES, uintVector(AU_DEFAULT_RUNS, num_reps_per_run), seed) {
+                                             AU_DEFAULT_SCALES, uintVector(AU_DEFAULT_RUNS, num_reps_per_run), seed) {
     }
 
     /** AU test with custom scaling factors and replication numbers per scale. */
@@ -46,8 +46,9 @@ public:
            const std::vector<std::vector<doubleVector> > &comparison_logh_matrix,
            const doubleVector &scales,
            const uintVector &num_replicates,
-           const unsigned int seed) : AuTest(msa, combine_persite_vec(reference_logh_matrix, comparison_logh_matrix), scales,
-                                    num_replicates, seed) {
+           const unsigned int seed) : AuTest(msa, combine_persite_vec(reference_logh_matrix, comparison_logh_matrix),
+                                             scales,
+                                             num_replicates, seed) {
     }
 
     AuTest(std::shared_ptr<PartitionedMSA> msa,
@@ -55,16 +56,17 @@ public:
            doubleVector scales,
            uintVector num_replicates,
            const unsigned int seed) : msa(std::move(msa)),
-                             persite_loglh(std::move(loglh_matrices)),
-                             test_statistics(nullptr),
-                             normalized_statistics(nullptr),
-                             p_values(persite_loglh.size()),
-                             finished(false),
-                             scales(std::move(scales)),
-                             num_replicates(std::move(num_replicates)),
-                             num_trees(persite_loglh.size()),
-                             seed(seed),
-                             pvalue_cutoff(AU_DEFAULT_CUTOFF) {
+                                      persite_loglh(std::move(loglh_matrices)),
+                                      test_statistics(nullptr),
+                                      normalized_statistics(nullptr),
+                                      p_values(persite_loglh.size()),
+                                      error_values(persite_loglh.size()),
+                                      finished(false),
+                                      scales(std::move(scales)),
+                                      num_replicates(std::move(num_replicates)),
+                                      num_trees(persite_loglh.size()),
+                                      seed(seed),
+                                      pvalue_cutoff(AU_DEFAULT_CUTOFF) {
     }
 
     // custom move constructor
@@ -211,32 +213,33 @@ public:
      *
      * @return A vector of p values, in the order of the rows of the persite log-likelihood matrix
      */
-    const doubleVector &get_p_values() const;
+    [[nodiscard]] const doubleVector &get_p_values() const;
 
     /**
      * @return p-value for the tree `tree_num`
      */
-    double p_value(unsigned int tree_num) const;
+    [[nodiscard]] double p_value(unsigned int tree_num) const;
 
     /**
      * @return log-likelihood for the tree `tree_num`
      */
-    double loglh(unsigned int tree_num) const;
+    [[nodiscard]] double loglh(unsigned int tree_num) const;
 
     /**
      * Check if the tree belongs to the plausible set (= topology can not be excluded with confidence)
      *
      * @return true if the p-value for `tree_num` is above the significance cutoff (default: 0.05)
      */
-    bool is_plausible(unsigned int tree_num) const;
+    [[nodiscard]] bool is_plausible(unsigned int tree_num) const;
 
     /**
      * @return true, if the p-values have been calculated
      */
     [[nodiscard]] bool is_finished() const;
 
-    double significance_cutoff() const { return pvalue_cutoff; }
-    void significance_cutoff(double cutoff) { pvalue_cutoff = cutoff; }
+    [[nodiscard]] double significance_cutoff() const { return pvalue_cutoff; }
+
+    void significance_cutoff(const double cutoff) { pvalue_cutoff = cutoff; }
 
 private:
     /**
@@ -260,6 +263,10 @@ private:
      */
     double **normalized_statistics;
 
+    /**
+     * Matrices containing the bootstrap weights, which result in the bootstrap replicates when multiplied with the
+     * per-site likelihoods.
+     */
     std::vector<double ***> replicate_weights;
 
     /**
@@ -274,6 +281,12 @@ private:
      * as `finished` is false.
      */
     doubleVector p_values;
+
+    /**
+     * The finished AU standard error values, which give the uncertainty of the AU model fit, i.e. by how much the
+     * p-value will vary when run on different seeds.
+     */
+    doubleVector error_values;
 
     /**
      * True if calculate_p_values has been called and the test statistics have not been changed since then
