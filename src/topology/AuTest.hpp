@@ -5,6 +5,8 @@
 #include <utility>
 #include "../types.hpp"
 #include "../PartitionedMSA.hpp"
+#include "../loadbalance/CoarseLoadBalancer.hpp"
+#include "../pool/SmartBarrier.hpp"
 
 extern const doubleVector AU_DEFAULT_SCALES;
 extern const uintVector AU_DEFAULT_REPS;
@@ -243,6 +245,11 @@ public:
 
     void significance_cutoff(const double cutoff) { pvalue_cutoff = cutoff; }
 
+    /**
+     * How many input log-likelihood sequences does this test-instance have
+     */
+    [[nodiscard]] unsigned int num_inputs() const { return num_trees; }
+
 private:
     /**
      * Shared pointer to the input MSA to obtain site weights and dimensions during bootstrapping.
@@ -378,6 +385,78 @@ private:
             loglh_matrices.push_back(partition_logh);
         }
     }
+};
+
+class AuTestRunner {
+public:
+    explicit AuTestRunner(const unsigned int participating_threads) : barrier(participating_threads) {
+
+    }
+
+    virtual ~AuTestRunner() = default;
+
+    virtual void run_test(const unsigned int thread_id) {
+        assert(thread_id < barrier.threads_required());
+        if (!this->test_instance) {
+            throw RaxmlException("The AuTest instance has not been initialized");
+        }
+
+        IDVector work(test_instance->num_inputs(), 0);
+        std::iota(work.begin(), work.end(), 0);
+        ContiguousCoarseLoadBalancer load_balancer {};
+        const auto assignment = load_balancer.get_proc_assignments(work, barrier.threads_required(), thread_id);
+
+        if (!assignment.empty()) {
+            this->test_instance->run_bootstrap(assignment.size(), assignment.front());
+        }
+        barrier.enter();
+
+        if (thread_id == 0) {
+            this->test_instance->calculate_maximum();
+        }
+        barrier.enter();
+
+        this->test_instance->calculate_bp_distributions(assignment.front(), assignment.size());
+        barrier.enter();
+
+        if (thread_id == 0) {
+            this->test_instance->free_maximum();
+            this->test_instance->calculate_p_values();
+        }
+    }
+
+    [[nodiscard]] virtual bool is_finished() const {
+        return test_instance->is_finished();
+    }
+
+    [[nodiscard]] virtual const doubleVector &get_p_values() const {
+        return test_instance->get_p_values();
+    }
+
+    [[nodiscard]] AuTest& get_test_instance() const {
+        return *test_instance;
+    }
+
+protected:
+    static void destroy_au_test(AuTest *au_test) {
+        if (au_test)
+            au_test->free_test_statistics();
+    }
+
+    std::unique_ptr<AuTest, decltype(&destroy_au_test)> test_instance = {nullptr, &destroy_au_test};
+
+    SmartBarrier barrier;
+};
+
+class OneshotAuTestRunner : public AuTestRunner {
+public:
+    OneshotAuTestRunner(std::shared_ptr<PartitionedMSA> &msa, const std::vector<std::vector<doubleVector> > &persite_loglh,
+                        const unsigned int num_replicates, const unsigned int seed, const unsigned int participating_threads) : AuTestRunner(participating_threads) {
+        test_instance = {new AuTest(msa, persite_loglh, num_replicates, seed), destroy_au_test};
+        test_instance->allocate_test_statistics(true, false);
+    }
+
+
 };
 
 #endif //RAXML_AUTEST_HPP_

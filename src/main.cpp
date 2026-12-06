@@ -121,7 +121,7 @@ struct RaxmlInstance
   double used_wh;
 
   // au test instance
-  shared_ptr<AuTest> au_test;
+  shared_ptr<OneshotAuTestRunner> au_test;
 
   // mapping taxon name -> tip_id/clv_id in the tree
   NameIdMap tip_id_map;
@@ -1346,7 +1346,7 @@ void load_msa(RaxmlInstance& instance)
   /* load MSA */
   auto expected_data_type = parted_msa.model(0).data_type();
   auto msa = msa_load_from_file(opts.msa_file, opts.msa_format, opts, expected_data_type);
-  
+
   if (!msa.size())
     throw runtime_error("Alignment file is empty!");
 
@@ -1384,12 +1384,12 @@ void load_msa(RaxmlInstance& instance)
     throw runtime_error("Alignment check failed (see details above)!");
 
   if (opts.use_pattern_compression)
-  { 
+  {
     LOG_VERB_TS << "Compressing alignment patterns... " << endl;
 
     // the overhead is rather small, but could be disabled via a cmdline flag if needed
     bool store_backmap = true;
-    
+
     parted_msa.compress_patterns(store_backmap);
 
     // temp workaround: since MSA pattern compression calls rand(), it will change all random
@@ -3035,18 +3035,8 @@ void command_bsmsa(RaxmlInstance& instance, const CheckpointFile& checkp)
   generate_bootstraps(instance, checkp);
 }
 
-void au_test_thread_main(RaxmlInstance& instance, AuTest& tester) {
-  const auto& worker = instance.get_worker();
-
-  /* get partitions assigned to the current thread */
-  // TODO: if the partition assignment is weird, we need to communicate that to the AU test instance
-  // auto const& part_assign = instance.proc_part_assign.at(ParallelContext::local_proc_id());
-
-  /* get first tree of the contiguous tree assignment */
-  const auto slice_start = *worker.start_trees.begin();
-
-  tester.run_bootstrap(worker.start_trees.size(), slice_start);
-  ParallelContext::barrier();
+void au_test_thread_main(OneshotAuTestRunner& tester) {
+  tester.run_test(ParallelContext::thread_id());
 }
 
 void command_au_test(RaxmlInstance& instance)
@@ -3071,18 +3061,12 @@ void command_au_test(RaxmlInstance& instance)
 
   LOG_INFO_TS << "Performing AU test on " << instance.start_trees.size() << " trees" << endl;
 
-  instance.au_test->allocate_test_statistics();
-
   // start workers
-  ParallelContext::init_pthreads(opts, std::bind(au_test_thread_main,
-                                                 std::ref(instance),
-                                                 std::ref(*instance.au_test)));
-  au_test_thread_main(instance, *instance.au_test);
+  ParallelContext::init_pthreads(opts, [self = &*instance.au_test] {
+    self->run_test(ParallelContext::thread_id());
+  });
+  instance.au_test->run_test(ParallelContext::thread_id());
   ParallelContext::finalize_threads();
-
-  // master computes AU values
-  instance.au_test->normalize_test_statistics();
-  instance.au_test->calculate_p_values();
 
   LOG_INFO_TS << "AU Test finished" << endl;
 }
@@ -3439,7 +3423,7 @@ void print_final_output(const RaxmlInstance& instance, const CheckpointFile& che
 
       // Figure out how many bs msa to write out, max
       auto max_bs_trees = opts.write_bs_msa ? checkp.bs_trees.size() : opts.num_bootstraps;
-        
+
       size_t bsnum = 0;
       for (const auto& bsrep: instance.bs_reps)
       {
@@ -3448,7 +3432,7 @@ void print_final_output(const RaxmlInstance& instance, const CheckpointFile& che
 
         bs_msa_view.site_weights(bsrep.site_weights);
         ps << bs_msa_view;
-          
+
         // We've reached max number of bootstrap msa to write out
         if (bsnum >= max_bs_trees)
           break;
@@ -3506,7 +3490,7 @@ void print_final_output(const RaxmlInstance& instance, const CheckpointFile& che
 
       assert(instance.au_test->get_p_values().size() == instance.start_trees.size());
 
-      fs << *instance.au_test;
+      fs << instance.au_test->get_test_instance();
 
       LOG_INFO << "\nAU test results saved to: " << sysutil_realpath(opts.stat_tests_file()) << endl;
     }
@@ -3520,11 +3504,11 @@ void print_final_output(const RaxmlInstance& instance, const CheckpointFile& che
       unsigned int pl_count = 0;
       for (unsigned int tree_num = 0; tree_num < instance.start_trees.size(); ++tree_num)
       {
-        if (!instance.au_test->is_plausible(tree_num))
+        if (!instance.au_test->get_test_instance().is_plausible(tree_num))
           continue;
 
         LOG_DEBUG << "Plausible tree #" << (tree_num+1) << " with p-value: "
-                  << instance.au_test->p_value(tree_num) << endl;
+                  << instance.au_test->get_test_instance().p_value(tree_num) << endl;
 
         ++pl_count;
 
@@ -3846,7 +3830,7 @@ void thread_infer_ml(RaxmlInstance& instance, CheckpointManager& cm)
 
     auto log_level = instance.start_trees.size() > 1 ? LogLevel::result : LogLevel::info;
     Optimizer optimizer(opts);
-    
+
     if (instance.stop_criterion)
     {
       instance.stop_criterion->initialize_persite_lnl_vectors(treeinfo.get());
@@ -3860,7 +3844,7 @@ void thread_infer_ml(RaxmlInstance& instance, CheckpointManager& cm)
     if (opts.command == Command::evaluate || opts.command == Command::sitelh ||
         opts.command == Command::ancestral || opts.command == Command::mutmap ||
         opts.command == Command::autest)
-    { 
+    {
       // check if we have anything to optimize
       if (opts.optimize_brlen || opts.optimize_model)
       {
@@ -4277,7 +4261,7 @@ void master_main(RaxmlInstance& instance, CheckpointManager& cm)
     instance.resumed_from_checkpoint = true;
   }
 
-  // load MSA  
+  // load MSA
   load_parted_msa(instance);
   assert(instance.parted_msa);
   auto& parted_msa = *instance.parted_msa;
@@ -4353,7 +4337,7 @@ void master_main(RaxmlInstance& instance, CheckpointManager& cm)
   ParallelContext::init_pthreads(opts, std::bind(thread_main,
                                                 std::ref(instance),
                                                 std::ref(cm)));
-  
+
   /* init workers */
   assert(opts.num_workers > 0);
   for (size_t i = 0; i < ParallelContext::num_local_groups(); ++i)
@@ -4481,7 +4465,7 @@ int clean_exit(int retval)
 int internal_main(int argc, char** argv, void* comm)
 {
   int retval = EXIT_SUCCESS;
-  
+
   {
     RaxmlInstance instance;
     auto& opts = instance.opts;
@@ -4724,9 +4708,9 @@ int internal_main(int argc, char** argv, void* comm)
         master_main(instance, cm);
         ParallelContext::finalize_threads();
 
-        instance.au_test = std::make_shared<AuTest>(instance.parted_msa, instance.persite_loglh,
-                                                    opts.num_au_reps, opts.random_seed);
-        instance.au_test->significance_cutoff(opts.au_cutoff);
+        instance.au_test = std::make_shared<OneshotAuTestRunner>(instance.parted_msa, instance.persite_loglh,
+                                                    opts.num_au_reps, opts.random_seed, opts.num_threads);
+        instance.au_test->get_test_instance().significance_cutoff(opts.au_cutoff);
 
         command_au_test(instance);
         break;
@@ -4762,7 +4746,7 @@ int internal_main(int argc, char** argv, void* comm)
       retval = EXIT_FAILURE;
     }
   }
-  
+
   return clean_exit(retval);
 }
 
