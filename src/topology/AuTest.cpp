@@ -191,10 +191,6 @@ void AuTest::normalize_test_statistics() {
 
 void AuTest::calculate_p_values() {
     if (!replicate_maximum.empty()) {
-        for (const auto pointer: replicate_maximum) {
-            free(pointer);
-        }
-
         throw RaxmlException(
             "AuTest invalid state: replicate maximum likelihood vectors were not freed. "
             "Call free_maximum() before calling calculate_p_values().");
