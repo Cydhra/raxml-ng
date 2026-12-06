@@ -159,6 +159,8 @@ public:
     /**
      * First part of the normalization step. This cannot be parallelized, so master thread needs to call this alone,
      * before all threads can call `calculate_bp_distributions` in parallel.
+     * If this thread doesn't need to be called in parallel, it and `calculate_bp_distributions` can be replaced by
+     * a single call to `normalize_test_statistics`.
      */
     void calculate_maximum();
 
@@ -185,7 +187,7 @@ public:
      * `calculate_maximum()` from the master thread, `calculate_bp_distributions(o, n)` from all threads with non-overlapping
      * intervals, and then `free_maximum()` from the master thread.
      */
-    void finalize_test_statistics();
+    void normalize_test_statistics();
 
     /**
      * Reset the test statistics to be able to re-run bootstrapping.

@@ -3081,7 +3081,7 @@ void command_au_test(RaxmlInstance& instance)
   ParallelContext::finalize_threads();
 
   // master computes AU values
-  instance.au_test->finalize_test_statistics();
+  instance.au_test->normalize_test_statistics();
   instance.au_test->calculate_p_values();
 
   LOG_INFO_TS << "AU Test finished" << endl;

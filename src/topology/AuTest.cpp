@@ -177,7 +177,7 @@ void AuTest::free_maximum() {
     replicate_maximum.clear();
 }
 
-void AuTest::finalize_test_statistics() {
+void AuTest::normalize_test_statistics() {
     LOG_INFO_TS << "Calculating test statistics" << std::endl;
     for (unsigned int id_scale = 0; id_scale < scales.size(); id_scale++) {
         corax_normalize_lnl_bootstrap(test_statistics[id_scale], normalized_statistics[id_scale],
@@ -216,7 +216,6 @@ void AuTest::calculate_p_values() {
 
     for (unsigned int tree = 0; tree < num_trees; tree++) {
         double d, c;
-        double error = 0.0;
         const int status = corax_au_p_value(normalized_statistics,
                                             tree,
                                             scales.data(),
