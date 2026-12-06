@@ -372,7 +372,6 @@ protected:
      * Perform the AU test on the trees in the batch, as well as the supplied reference trees,
      * but backup the model before, optimize the model fully, and then restore the original model.
      *
-     * @param opts command line options
      * @param initialized if false, the au_test instance is not initialized and memory will be allocated, and the
      *                    reference trees included in the bootstrap. Otherwise, only the batch trees are included.
      * @param context task group context
@@ -381,23 +380,21 @@ protected:
      *
      * @return The number of plausible trees.
      */
-    void perform_plausibility_check(const Options &opts,
-                                    bool initialized,
-                                    const TaskGroup &context,
-                                    unsigned int worker_id,
-                                    unsigned int thread_id);
+    void perform_plausibility_check(
+        bool initialized,
+        const TaskGroup &context,
+        unsigned int worker_id,
+        unsigned int thread_id);
 
     /**
      * Perform the AU test on the trees in the batch, as well as the supplied reference trees.
      *
      * @param au_test test instance
-     * @param initialized if false, the au_test instance is not initialized and memory will be allocated, and the
-     * reference trees included in the bootstrap. Otherwise, only the batch trees are included.
      * @param context task group context
      * @param worker_id raxml-instance-local id of the worker. Within task groups, they need not start at 0.
      * @param thread_id worker-local id of the thread, thread numbering start at 0 for each worker.
      */
-    void perform_au_test(AuTest &au_test, bool initialized, const TaskGroup &context, unsigned int worker_id,
+    void perform_au_test(RepeatableAuTestRunner &au_test, const TaskGroup &context, unsigned int worker_id,
                          unsigned int thread_id);
 };
 

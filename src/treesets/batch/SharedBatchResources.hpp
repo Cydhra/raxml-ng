@@ -57,8 +57,7 @@ public:
 
         for (unsigned int group = 0; group < num_task_groups; ++group) {
             screening_au_tests.emplace_back(msa, reference_persite_loglh, batch_loglh_dummy, AU_DEFAULT_SCALES,
-                                            SHALLOW_REPS, seed);
-            au_test_factors.emplace_back(DEFAULT_FACTOR);
+                                            SHALLOW_REPS, seed, total_threads / num_task_groups);
             au_initialized.emplace_back(false);
         }
 
@@ -105,13 +104,6 @@ public:
     ~SharedBatchResources() {
         for (const auto s: collapsed_split_sets) corax_utree_splitset_destroy(s);
     }
-
-    /**
-     * The target factor that the au_test_factors should have. Since thread groups are responsible with allocating
-     * and freeing their AuTest instance, this factor can be increased from the outside to make thread groups increase
-     * their AU test size at the next convenient time.
-     */
-    std::unique_ptr<std::atomic_uint> target_au_test_factor = std::make_unique<std::atomic_uint>(DEFAULT_FACTOR);
 
     /**
      * How many of the reference trees should be plausible.
@@ -182,7 +174,7 @@ public:
      * @return An AuTest instance that is reserved for the caller TaskGroup. Call is_initialized() to find out whether
      * the reference tree bootstrap values have been generated already.
      */
-    AuTest &get_au_test(const TaskGroup &context) {
+    RepeatableAuTestRunner &get_au_test(const TaskGroup &context) {
         return screening_au_tests.at(context.group_id());
     }
 
@@ -203,20 +195,6 @@ public:
      */
     void set_au_initialized(const TaskGroup &context) {
         this->au_initialized[context.group_id()] = 1;
-    }
-
-    /**
-     * @return the factor currently used for AU test replicates
-     */
-    [[nodiscard]] unsigned int get_au_factor(const TaskGroup &context) const {
-        return this->au_test_factors.at(context.group_id());
-    }
-
-    /**
-     * Update the current au-test factor to a new value.
-     */
-    void set_au_factor(const TaskGroup &context, const unsigned int factor) {
-        this->au_test_factors[context.group_id()] = factor;
     }
 
     [[nodiscard]] TreeSource &get_parsimony_source() const {
@@ -286,12 +264,7 @@ protected:
      * counts to be able to be used for fast screening. If the implementation detects instability, the AU tests are
      * made more expensive.
      */
-    std::vector<AuTest> screening_au_tests;
-
-    /**
-     * Factors for the SHALLOW_REPS constants of AU test replicate counts.
-     */
-    std::vector<unsigned int> au_test_factors;
+    std::vector<RepeatableAuTestRunner> screening_au_tests;
 
     /**
      * Whether the corresponding Au Test has been used before, initializing the bootstrap values of the reference trees.

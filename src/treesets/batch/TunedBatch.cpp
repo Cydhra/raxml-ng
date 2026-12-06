@@ -90,7 +90,7 @@ void TunedBatch::optimize(const RaxmlInstance &instance, const Options &opts,
                 std::endl;
     }
 
-    perform_plausibility_check(opts, resources->is_au_initialized(context), context, worker_id, thread_id);
+    perform_plausibility_check(resources->is_au_initialized(context), context, worker_id, thread_id);
 
     if (context.is_group_leader(worker_id, thread_id)) {
         resources->set_au_initialized(context);
@@ -107,7 +107,7 @@ void TunedBatch::optimize(const RaxmlInstance &instance, const Options &opts,
     }
 }
 
-void TunedBatch::perform_au_test(AuTest &au_test, const bool initialized, const TaskGroup &context,
+void TunedBatch::perform_au_test(RepeatableAuTestRunner &au_test, const TaskGroup &context,
                                  const unsigned int worker_id, const unsigned int thread_id) {
     const auto trees = this->coarse_assignments->at(worker_id);
     for (const auto tree_id: trees) {
@@ -122,96 +122,25 @@ void TunedBatch::perform_au_test(AuTest &au_test, const bool initialized, const 
         // calculate site likelihoods for the assigned sub-partitions
         batch_trees[tree_id][thread_id]->persite_loglh(thread_partition_view);
     }
-
     context.enter_barrier();
 
-    // next, change the parallelization scheme to avoid splitting trees between workers. If we have more workers than
-    // trees, this sucks, but currently AU doesn't support per-partition parallelization because that would require
-    // synchronizing accesses to the bootstrap replicate likelihood sums.
-    // we therefore use as many workers as possible with one thread each now.
-    const std::vector<size_t> &tree_ids =
-            initialized
-                ? exclusive_assignment->at(context.get_group_thread_id(worker_id, thread_id))
-                : au_assignment->at(context.get_group_thread_id(worker_id, thread_id));
-    if (!tree_ids.empty()) {
-        const unsigned int slice_start = initialized
-                                             ? *tree_ids.begin() + resources->get_reference_persite_loglh().size()
-                                             : *tree_ids.begin();
-
-        au_test.run_bootstrap(tree_ids.size(), slice_start);
-    }
-
-    context.enter_barrier();
-
-    if (context.is_group_leader(worker_id, thread_id)) {
-        au_test.calculate_maximum();
-    }
-
-    context.enter_barrier();
-
-    const std::vector<size_t> &dist_assignment = au_assignment->at(context.get_group_thread_id(worker_id, thread_id));
-    if (!dist_assignment.empty()) {
-        au_test.calculate_bp_distributions(dist_assignment.front(), dist_assignment.size());
-    }
-
-    context.enter_barrier();
-
-    if (context.is_group_leader(worker_id, thread_id)) {
-        au_test.free_maximum();
-
-        // guard the calculation of AU test p-values with a guard so we don't use partially updated p-values to obtain
-        // tree topologies.
-        auto guard = std::lock_guard(*this->topology_access);
-        au_test.calculate_p_values();
-    }
+    au_test.run_test(context.get_group_thread_id(worker_id, thread_id));
 }
 
-void TunedBatch::perform_plausibility_check(const Options &opts,
-                                            bool initialized,
-                                            const TaskGroup &context, const unsigned int worker_id,
-                                            const unsigned int thread_id) {
+void TunedBatch::perform_plausibility_check(
+    const bool initialized,
+    const TaskGroup &context,
+    const unsigned int worker_id,
+    const unsigned int thread_id) {
     auto &au_test = resources->get_au_test(context);
 
-    // load the replication factor for the AU test
-    const auto rep_factor = resources->get_au_factor(context);
-
-    // leader loads the target replication factor. Other threads obtain value from leader to ensure consensus.
+    // replace whatever the AU test compared against last with this batches site-likelihood vectors.
     if (context.is_group_leader(worker_id, thread_id)) {
-        this->target_au_test_factor = resources->target_au_test_factor->load();
-    }
-    context.enter_barrier();
-
-    if (const auto target_factor = this->target_au_test_factor; rep_factor != target_factor) {
-        if (context.is_group_leader(worker_id, thread_id)) {
-            resources->set_au_factor(context, target_factor);
-            LOG_INFO_TS << this->name << ": Resetting AU test instance to " << (SHALLOW_REPS[0] * target_factor) <<
-                    " replicates per scale." << std::endl;
-
-            auto new_reps = std::vector<unsigned int>(SHALLOW_REPS.size());
-            for (unsigned int i = 0; i < new_reps.size(); ++i) {
-                new_reps[i] = SHALLOW_REPS[i] * target_factor;
-            }
-
-            au_test = AuTest(resources->share_msa(), resources->get_reference_persite_loglh(), batch_persite_logh,
-                             AU_DEFAULT_SCALES, new_reps,
-                             opts.random_seed);
-        }
-
-        // we need to sychronize the new AuTest instance between threads
-        context.enter_barrier();
-        initialized = false;
-    }
-
-    // check if the AU test needs to be initialized
-    if (context.is_group_leader(worker_id, thread_id)) {
-        if (!initialized) {
-            au_test.allocate_test_statistics(false, true);
-        }
         au_test.replace_persite_loglh(resources->get_reference_persite_loglh().size(), batch_persite_logh);
     }
 
     const auto begin = std::chrono::steady_clock::now();
-    this->perform_au_test(au_test, initialized, context, worker_id, thread_id);
+    this->perform_au_test(au_test, context, worker_id, thread_id);
 
     // no barrier required, since batch leader is the one who finishes the AU test
     if (context.is_group_leader(worker_id, thread_id)) {
@@ -234,39 +163,6 @@ void TunedBatch::perform_plausibility_check(const Options &opts,
             LOG_WARN <<
                     "Warning: treeset search found strictly better tree than ML search. Plausible treeset no longer plausible."
                     << std::endl;
-        }
-
-        // check if we need to update the plausible reference tree count.
-        if (resources->expected_plausible_reference_trees->load() == -1) {
-            auto default_value = -1;
-            resources->expected_plausible_reference_trees->compare_exchange_strong(
-                default_value, reference_p_count, std::memory_order_acq_rel, std::memory_order_acquire);
-        }
-
-        if (abs(resources->expected_plausible_reference_trees->load(std::memory_order_acquire) - reference_p_count) >
-            1) {
-            LOG_WARN << this->name << ": AU Test found to be instable. Previous plausible count was " <<
-                    resources->expected_plausible_reference_trees->load(std::memory_order_acquire) << " but we got " <<
-                    reference_p_count << " trees.";
-
-            while (true) {
-                auto target_factor = resources->target_au_test_factor->load();
-
-                if (const auto new_rep_factor = std::min(rep_factor * 2, 20u); target_factor < new_rep_factor) {
-                    if (resources->target_au_test_factor->compare_exchange_strong(
-                        target_factor, new_rep_factor, std::memory_order_acq_rel, std::memory_order_acquire)) {
-                        LOG_WARN << " Updated to replicate factor " << new_rep_factor << std::endl;
-
-                        // reset plausible ref tree count to be reevaluated after we reset the AU test
-                        resources->expected_plausible_reference_trees->exchange(-1);
-
-                        break;
-                    }
-                } else {
-                    LOG_WARN << std::endl;
-                    break;
-                }
-            }
         }
 
         // count how many inferred trees are plausible

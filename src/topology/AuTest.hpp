@@ -29,7 +29,7 @@ public:
     /** AU test with default scales and a common number of replicates per scale. */
     AuTest(const std::shared_ptr<PartitionedMSA> &msa,
            const std::vector<std::vector<doubleVector> > &persite_loglh,
-           unsigned int num_reps_per_run,
+           const unsigned int num_reps_per_run,
            const unsigned int seed) : AuTest(msa, make_persite_vec(persite_loglh),
                                              AU_DEFAULT_SCALES, uintVector(AU_DEFAULT_RUNS, num_reps_per_run), seed) {
     }
@@ -44,11 +44,11 @@ public:
 
     /** AU test combining two vectors of site likelihoods to compare two sets of trees. */
     AuTest(const std::shared_ptr<PartitionedMSA> &msa,
-           const std::vector<std::vector<doubleVector> > &reference_logh_matrix,
-           const std::vector<std::vector<doubleVector> > &comparison_logh_matrix,
+           const std::vector<std::vector<doubleVector> > &reference_loglh_matrix,
+           const std::vector<std::vector<doubleVector> > &comparison_loglh_matrix,
            const doubleVector &scales,
            const uintVector &num_replicates,
-           const unsigned int seed) : AuTest(msa, combine_persite_vec(reference_logh_matrix, comparison_logh_matrix),
+           const unsigned int seed) : AuTest(msa, combine_persite_vec(reference_loglh_matrix, comparison_loglh_matrix),
                                              scales,
                                              num_replicates, seed) {
     }
@@ -390,10 +390,17 @@ private:
 class AuTestRunner {
 public:
     explicit AuTestRunner(const unsigned int participating_threads) : barrier(participating_threads) {
-
     }
 
     virtual ~AuTestRunner() = default;
+
+    AuTestRunner(const AuTestRunner &other) = delete;
+
+    AuTestRunner(AuTestRunner &&other) noexcept = default;
+
+    AuTestRunner & operator=(const AuTestRunner &other) = delete;
+
+    AuTestRunner & operator=(AuTestRunner &&other) noexcept = default;
 
     virtual void run_test(const unsigned int thread_id) {
         assert(thread_id < barrier.threads_required());
@@ -401,10 +408,7 @@ public:
             throw RaxmlException("The AuTest instance has not been initialized");
         }
 
-        IDVector work(test_instance->num_inputs(), 0);
-        std::iota(work.begin(), work.end(), 0);
-        ContiguousCoarseLoadBalancer load_balancer {};
-        const auto assignment = load_balancer.get_proc_assignments(work, barrier.threads_required(), thread_id);
+        const auto assignment = get_thread_assignment(thread_id);
 
         if (!assignment.empty()) {
             this->test_instance->run_bootstrap(assignment.size(), assignment.front());
@@ -433,30 +437,131 @@ public:
         return test_instance->get_p_values();
     }
 
-    [[nodiscard]] AuTest& get_test_instance() const {
+    [[nodiscard]] AuTest &get_test_instance() const {
         return *test_instance;
     }
 
 protected:
-    static void destroy_au_test(AuTest *au_test) {
-        if (au_test)
-            au_test->free_test_statistics();
-    }
-
-    std::unique_ptr<AuTest, decltype(&destroy_au_test)> test_instance = {nullptr, &destroy_au_test};
+    std::unique_ptr<AuTest> test_instance;
 
     SmartBarrier barrier;
+
+    /**
+     * Assign some of the input sequences to the current thread.
+     *
+     * @param thread_id current id of the thread, relative to the participating thread group
+     * @return an assignment of input sequences to the current thread. Contiguous in best-effort manor, but not guaranteed
+     * to be so
+     */
+    [[nodiscard]] std::vector<size_t> get_thread_assignment(const unsigned int thread_id) const {
+        IDVector work(test_instance->num_inputs(), 0);
+        std::iota(work.begin(), work.end(), 0);
+        ContiguousCoarseLoadBalancer load_balancer{};
+        return load_balancer.get_proc_assignments(work, barrier.threads_required(), thread_id);
+    }
 };
 
 class OneshotAuTestRunner : public AuTestRunner {
 public:
-    OneshotAuTestRunner(std::shared_ptr<PartitionedMSA> &msa, const std::vector<std::vector<doubleVector> > &persite_loglh,
-                        const unsigned int num_replicates, const unsigned int seed, const unsigned int participating_threads) : AuTestRunner(participating_threads) {
-        test_instance = {new AuTest(msa, persite_loglh, num_replicates, seed), destroy_au_test};
+    OneshotAuTestRunner(const std::shared_ptr<PartitionedMSA> &msa,
+                        const std::vector<std::vector<doubleVector> > &persite_loglh,
+                        const unsigned int num_replicates,
+                        const unsigned int seed,
+                        const unsigned int participating_threads) : AuTestRunner(participating_threads) {
+        test_instance = std::make_unique<AuTest>(msa, persite_loglh, num_replicates, seed);
         test_instance->allocate_test_statistics(true, false);
     }
+};
 
+class RepeatableAuTestRunner : public AuTestRunner {
+public:
+    explicit RepeatableAuTestRunner(const std::shared_ptr<PartitionedMSA> &msa,
+                                    const std::vector<std::vector<doubleVector> > &reference_loglh_matrix,
+                                    const std::vector<std::vector<doubleVector> > &comparison_loglh_matrix,
+                                    const doubleVector &scales,
+                                    const uintVector &num_replicates,
+                                    const unsigned int seed,
+                                    const unsigned int participating_threads)
+        : AuTestRunner(participating_threads),
+          bootstrapped(reference_loglh_matrix.size() + comparison_loglh_matrix.size(), 0) {
+        test_instance = std::make_unique<AuTest>(msa, reference_loglh_matrix, comparison_loglh_matrix, scales, num_replicates, seed);
+        test_instance->allocate_test_statistics(false, true);
+    }
 
+    ~RepeatableAuTestRunner() override = default;
+
+    RepeatableAuTestRunner(const RepeatableAuTestRunner &other) = delete;
+
+    RepeatableAuTestRunner(RepeatableAuTestRunner &&other) noexcept = default;
+
+    RepeatableAuTestRunner & operator=(const RepeatableAuTestRunner &other) = delete;
+
+    RepeatableAuTestRunner & operator=(RepeatableAuTestRunner &&other) noexcept = default;
+
+    void run_test(const unsigned thread_id) override {
+        barrier.enter();
+
+        IDVector work;
+        for (size_t i = 0; i < bootstrapped.size(); i++) {
+            if (bootstrapped[i] == 0) {
+                work.push_back(i);
+            }
+        }
+        ContiguousCoarseLoadBalancer load_balancer{};
+        auto assignment = load_balancer.get_proc_assignments(work, barrier.threads_required(), thread_id);
+
+        // wait until every thread has an assignment, because we will edit the bootstrapped vector after.
+        barrier.enter();
+
+        if (!assignment.empty()) {
+            auto iter = assignment.begin();
+
+            // run bootstrap for contiguous slices of the input
+            while (iter != assignment.end()) {
+                auto offset = *iter;
+                unsigned int slice = 1;
+
+                // find a contiguous slice
+                while (iter + slice != assignment.end() && *(iter + slice) == *(iter + slice - 1) + 1)
+                    slice += 1;
+                iter += slice;
+
+                this->test_instance->run_bootstrap(slice, offset);
+
+                // mark those inputs that were bootstrapped as initialized
+                for (auto i = offset; i < offset + slice; i++)
+                    bootstrapped[i] = 1;
+            }
+        }
+        barrier.enter();
+
+        // TODO the rest of the code assumes that we bootstrapped everything without leaving holes
+        if (thread_id == 0) {
+            this->test_instance->calculate_maximum();
+        }
+        barrier.enter();
+
+        assignment = get_thread_assignment(thread_id);
+        if (!assignment.empty()) {
+            this->test_instance->calculate_bp_distributions(assignment.front(), assignment.size());
+        }
+        barrier.enter();
+
+        if (thread_id == 0) {
+            this->test_instance->free_maximum();
+            this->test_instance->calculate_p_values();
+        }
+    }
+
+    virtual void replace_persite_loglh(const unsigned int start_index, const std::vector<std::vector<doubleVector>> &new_vectors) {
+        test_instance->replace_persite_loglh(start_index, new_vectors);
+        for (size_t i = start_index; i < start_index + new_vectors.size(); i++) {
+            bootstrapped[i] = 0;
+        }
+    }
+
+protected:
+    std::vector<uint8_t> bootstrapped;
 };
 
 #endif //RAXML_AUTEST_HPP_
