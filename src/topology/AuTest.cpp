@@ -9,24 +9,27 @@ const doubleVector AU_DEFAULT_SCALES = {0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 
 const uintVector AU_DEFAULT_REPS = {10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000};
 extern const double AU_DEFAULT_CUTOFF = 0.05;
 
+void AuTest::with_headroom(const unsigned int num_inputs) {
+    assert(this->test_statistics == nullptr);
+    this->persite_loglh.resize(this->persite_loglh.size() + num_inputs);
+    this->num_trees = persite_loglh.size();
+    this->error_values.resize(persite_loglh.size());
+    this->p_values.resize(persite_loglh.size());
+}
+
 void AuTest::replace_persite_loglh(const unsigned int start_index,
-                                   const std::vector<std::vector<doubleVector> > &new_vectors) {
+                                   const std::vector<std::vector<const double *> > &new_vectors) {
     assert(start_index + new_vectors.size() <= this->persite_loglh.size());
     finished = false;
 
     unsigned int current_index = start_index;
     for (auto &partitions: new_vectors) {
-        std::vector<const double *> partition_logh;
-        partition_logh.reserve(partitions.size());
-        for (auto &partition: partitions) {
-            partition_logh.push_back(partition.data());
-        }
-        this->persite_loglh[current_index++] = partition_logh;
+        this->persite_loglh[current_index++] = partitions;
     }
 
     for (unsigned int scale = 0; scale < scales.size(); scale++) {
         memset(&test_statistics[scale][start_index * num_replicates[scale]], 0,
-               sizeof(double) * new_vectors.size() * num_replicates[scale]);
+               sizeof(double) * (this->persite_loglh.size() - start_index) * num_replicates[scale]);
     }
 }
 
@@ -127,7 +130,7 @@ void AuTest::run_bootstrap(const size_t num_rows, const size_t offset) {
     corax_random_destroy(rstate);
 }
 
-void AuTest::calculate_maximum() {
+void AuTest::calculate_maximum(const unsigned int tree_count) {
     LOG_INFO_TS << "Calculating test statistics" << std::endl;
 
     // mark p values as dirty
@@ -143,7 +146,7 @@ void AuTest::calculate_maximum() {
 
     for (unsigned int id_scale = 0; id_scale < scales.size(); id_scale++) {
         replicate_maximum.push_back(nullptr);
-        corax_find_replicate_maximum(test_statistics[id_scale], num_replicates[id_scale], num_trees,
+        corax_find_replicate_maximum(test_statistics[id_scale], num_replicates[id_scale], tree_count,
                                      replicate_maximum.data() + id_scale);
     }
 }
@@ -177,11 +180,11 @@ void AuTest::free_maximum() {
     replicate_maximum.clear();
 }
 
-void AuTest::normalize_test_statistics() {
+void AuTest::normalize_test_statistics(const unsigned int tree_count) {
     LOG_INFO_TS << "Calculating test statistics" << std::endl;
     for (unsigned int id_scale = 0; id_scale < scales.size(); id_scale++) {
         corax_normalize_lnl_bootstrap(test_statistics[id_scale], normalized_statistics[id_scale],
-                                      num_replicates[id_scale], num_trees);
+                                      num_replicates[id_scale], tree_count);
     }
 
     // mark p values as dirty
@@ -189,14 +192,14 @@ void AuTest::normalize_test_statistics() {
 }
 
 
-void AuTest::calculate_p_values() {
+void AuTest::calculate_p_values(const unsigned int tree_count) {
     if (!replicate_maximum.empty()) {
         throw RaxmlException(
             "AuTest invalid state: replicate maximum likelihood vectors were not freed. "
             "Call free_maximum() before calling calculate_p_values().");
     }
 
-    LOG_INFO_TS << "Calculating " << num_trees << " p-values" << std::endl;
+    LOG_INFO_TS << "Calculating " << tree_count << " p-values" << std::endl;
     // TODO handle fine-grained parallelization: after all workers have generated their bootstrap replicates, we need
     //  to collect them on a master-worker of all worker groups and add them there, and the master will do the AU test
 
@@ -210,7 +213,7 @@ void AuTest::calculate_p_values() {
         }
     }
 
-    for (unsigned int tree = 0; tree < num_trees; tree++) {
+    for (unsigned int tree = 0; tree < tree_count; tree++) {
         double d, c;
         const int status = corax_au_p_value(normalized_statistics,
                                             tree,
@@ -307,6 +310,6 @@ double AuTest::loglh(unsigned int tree_num) const {
     return tree_loglh;
 }
 
-bool AuTest::is_plausible(unsigned int tree_num) const {
+bool AuTest::is_plausible(const unsigned int tree_num) const {
     return p_value(tree_num) > pvalue_cutoff;
 }

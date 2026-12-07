@@ -48,15 +48,8 @@ public:
                                                           std::make_shared<SplitSamplerSource>(
                                                               parsimony_source, gate, seed, initial_ml_trees,
                                                               baseline_tree)) {
-        // prepare a dummy matrix with empty vectors to correctly initialize the AU-Test. These dummy vectors
-        // will be replaced by the TunedBatch instance before the AU test is called.
-        std::vector<std::vector<doubleVector> > batch_loglh_dummy(batch_size);
-        for (unsigned int i = 0; i < batch_size; ++i) {
-            batch_loglh_dummy[i] = std::vector<doubleVector>(reference_persite_loglh[0].size());
-        }
-
         for (unsigned int group = 0; group < num_task_groups; ++group) {
-            screening_au_tests.emplace_back(msa, reference_persite_loglh, batch_loglh_dummy, AU_DEFAULT_SCALES,
+            screening_au_tests.emplace_back(msa, reference_persite_loglh, batch_size, AU_DEFAULT_SCALES,
                                             SHALLOW_REPS, seed, total_threads / num_task_groups);
             au_initialized.emplace_back(false);
         }

@@ -1,16 +1,16 @@
 #include "file_io.hpp"
 using namespace std;
 
-FileIOStream& operator<<(FileIOStream& stream, const AuTest& au_test)
+FileIOStream& operator<<(FileIOStream& stream, const OneshotAuTestRunner& au_test)
 {
-  auto delim = stream.delim();
-  stream << fixed << setprecision((int) stream.precision());
+  const auto delim = stream.delim();
+  stream << fixed << setprecision(static_cast<int>(stream.precision()));
 
   /* print header*/
   stream << "TreeID" << delim << "p-AU" << delim << "Plausible" << delim
          << setw(stream.precision()+3) << "LogLH" << delim << "DeltaLH" << endl;
 
-  auto p_values = au_test.get_p_values();
+  const auto p_values = au_test.get_p_values();
 
   /* nothing to print -> exit */
   if (p_values.empty())
@@ -21,7 +21,7 @@ FileIOStream& operator<<(FileIOStream& stream, const AuTest& au_test)
   for (unsigned int tree_num = 0; tree_num < p_values.size(); tree_num++)
     tree_loglh[tree_num] = au_test.loglh(tree_num);
 
-  double best_loglh = *std::max_element(tree_loglh.cbegin(), tree_loglh.cend());
+  const double best_loglh = *std::max_element(tree_loglh.cbegin(), tree_loglh.cend());
 
   for (unsigned int tree_num = 0; tree_num < p_values.size(); tree_num++)
   {

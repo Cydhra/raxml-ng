@@ -3490,7 +3490,7 @@ void print_final_output(const RaxmlInstance& instance, const CheckpointFile& che
 
       assert(instance.au_test->get_p_values().size() == instance.start_trees.size());
 
-      fs << instance.au_test->get_test_instance();
+      fs << *instance.au_test;
 
       LOG_INFO << "\nAU test results saved to: " << sysutil_realpath(opts.stat_tests_file()) << endl;
     }
@@ -3504,11 +3504,11 @@ void print_final_output(const RaxmlInstance& instance, const CheckpointFile& che
       unsigned int pl_count = 0;
       for (unsigned int tree_num = 0; tree_num < instance.start_trees.size(); ++tree_num)
       {
-        if (!instance.au_test->get_test_instance().is_plausible(tree_num))
+        if (!instance.au_test->is_plausible(tree_num))
           continue;
 
         LOG_DEBUG << "Plausible tree #" << (tree_num+1) << " with p-value: "
-                  << instance.au_test->get_test_instance().p_value(tree_num) << endl;
+                  << instance.au_test->p_value(tree_num) << endl;
 
         ++pl_count;
 
@@ -4710,7 +4710,7 @@ int internal_main(int argc, char** argv, void* comm)
 
         instance.au_test = std::make_shared<OneshotAuTestRunner>(instance.parted_msa, instance.persite_loglh,
                                                     opts.num_au_reps, opts.random_seed, opts.num_threads);
-        instance.au_test->get_test_instance().significance_cutoff(opts.au_cutoff);
+        instance.au_test->significance_cutoff(opts.au_cutoff);
 
         command_au_test(instance);
         break;

@@ -124,6 +124,12 @@ void TunedBatch::perform_au_test(RepeatableAuTestRunner &au_test, const TaskGrou
     }
     context.enter_barrier();
 
+    // replace the reference set in the AU test with new references
+    if (context.is_group_leader(worker_id, thread_id)) {
+        au_test.replace_reference_set(resources->get_reference_persite_loglh().size(), batch_persite_logh);
+    }
+    context.enter_barrier();
+
     au_test.run_test(context.get_group_thread_id(worker_id, thread_id));
 }
 
@@ -134,11 +140,6 @@ void TunedBatch::perform_plausibility_check(
     const unsigned int thread_id) {
     auto &au_test = resources->get_au_test(context);
 
-    // replace whatever the AU test compared against last with this batches site-likelihood vectors.
-    if (context.is_group_leader(worker_id, thread_id)) {
-        au_test.replace_persite_loglh(resources->get_reference_persite_loglh().size(), batch_persite_logh);
-    }
-
     const auto begin = std::chrono::steady_clock::now();
     this->perform_au_test(au_test, context, worker_id, thread_id);
 
@@ -147,11 +148,12 @@ void TunedBatch::perform_plausibility_check(
         this->plausible_tree_count = 0;
         this->p_values.clear();
 
-        auto first = au_test.get_p_values().begin();
+        auto test_p_values = au_test.get_p_values();
+        auto first = test_p_values.begin();
         auto reference_p_count = 0;
 
         // count how many reference trees are plausible
-        for (const auto last = au_test.get_p_values().begin() +
+        for (const auto last = test_p_values.begin() +
                                static_cast<long>(resources->get_reference_persite_loglh().size()); first != last;
              ++first) {
             if (*first > SIGNIFICANCE_LEVEL) {
@@ -166,7 +168,7 @@ void TunedBatch::perform_plausibility_check(
         }
 
         // count how many inferred trees are plausible
-        for (const auto last = au_test.get_p_values().end(); first != last; ++first) {
+        for (const auto last = test_p_values.end(); first != last; ++first) {
             this->p_values.push_back(*first);
             if (*first > SIGNIFICANCE_LEVEL) {
                 this->plausible_tree_count += 1;
