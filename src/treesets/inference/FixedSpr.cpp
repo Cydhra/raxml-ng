@@ -3,7 +3,7 @@
 
 void FixedSpr::do_optimize(std::optional<TreeInfo> &tree, const unsigned int tree_id, const Options &opts,
                            const TaskGroup &context,
-                           SharedBatchResources &, const unsigned int worker_id, const unsigned int thread_id) {
+                           const unsigned int worker_id, const unsigned int thread_id) {
     const auto round_name = thorough ? "SLOW" : keep_top_k_topol < 20 ? " GREEDY" : " FAST";
 
     // make sure the spr-params are set correctly for fast/slow rounds

@@ -1,15 +1,16 @@
 #include "Heuristic.hpp"
 
-void InferenceHeuristic::optimize(std::optional<TreeInfo> &tree, const unsigned int tree_id, const Options &opts, // NOLINT(*-no-recursion)
-              const TaskGroup &context, SharedBatchResources &resources,
-              const unsigned int worker_id, const unsigned int thread_id) {
+void InferenceHeuristic::optimize(std::optional<TreeInfo> &tree, const unsigned int tree_id, const Options &opts,
+                                  // NOLINT(*-no-recursion)
+                                  const TaskGroup &context,
+                                  const unsigned int worker_id, const unsigned int thread_id) {
     if (inner) {
-        inner->optimize(tree, tree_id, opts, context, resources, worker_id, thread_id);
+        inner->optimize(tree, tree_id, opts, context, worker_id, thread_id);
     }
 
     if (passed[thread_id * num_trees + tree_id] == 0) {
         const auto begin = std::chrono::steady_clock::now();
-        do_optimize(tree, tree_id, opts, context, resources, worker_id, thread_id);
+        do_optimize(tree, tree_id, opts, context, worker_id, thread_id);
         const auto end = std::chrono::steady_clock::now();
         const unsigned int elapsed = static_cast<unsigned int>(std::chrono::duration_cast<
             std::chrono::milliseconds>(end - begin).count());

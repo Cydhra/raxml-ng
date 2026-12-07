@@ -78,7 +78,7 @@ void TunedBatch::optimize(const RaxmlInstance &instance, const Options &opts,
 
     const auto &tree_ids = this->coarse_assignments->at(worker_id);
     for (const auto tree_id: tree_ids) {
-        heuristic->optimize(batch_trees[tree_id][thread_id], tree_id, opts, context, *resources, worker_id, thread_id);
+        heuristic->optimize(batch_trees[tree_id][thread_id], tree_id, opts, context, worker_id, thread_id);
     }
 
     // wait for finish before we calculate wall-time and perform AU test

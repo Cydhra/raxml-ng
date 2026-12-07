@@ -2,7 +2,7 @@
 #include "../batch/SharedBatchResources.hpp"
 
 void ModelOpt::do_optimize(std::optional<TreeInfo> &tree, const unsigned int tree_id, const Options &,
-                           const TaskGroup &context, SharedBatchResources &, const unsigned int worker_id,
+                           const TaskGroup &context, const unsigned int worker_id,
                            const unsigned int thread_id) {
     if (model && branches) {
         if (context.is_group_leader(worker_id, thread_id) && tree_id == 0) {

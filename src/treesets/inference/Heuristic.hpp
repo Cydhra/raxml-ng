@@ -58,13 +58,11 @@ public:
      *        per batch tree.
      * @param opts command line options of raxml
      * @param context task group context, used for synchronization of workers working on the same `TunedBatch`
-     * @param resources `SharedBatchResources` instance of the treeset optimizer
      * @param worker_id raxml-instance-global id of the current thread's worker. Used for work distribution.
      * @param thread_id thread id within the current worker. Used for work distribution.
      */
     void optimize(std::optional<TreeInfo> &tree, unsigned int tree_id, const Options &opts,
-                  const TaskGroup &context, SharedBatchResources &resources,
-                  unsigned int worker_id, unsigned int thread_id);
+                  const TaskGroup &context, unsigned int worker_id, unsigned int thread_id);
 
     /**
      * Calculate the cumulative wall-time spent on all inferred trees across the entire heuristic.
@@ -93,13 +91,11 @@ public:
      *        per batch tree.
      * @param opts command line options of raxml
      * @param context task group context, used for synchronization of workers working on the same `TunedBatch`
-     * @param resources `SharedBatchResources` instance of the treeset optimizer
      * @param worker_id raxml-instance-global id of the current thread's worker. Used for work distribution.
      * @param thread_id thread id within the current worker. Used for work distribution.
      */
     virtual void do_optimize(std::optional<TreeInfo> &tree, unsigned int tree_id, const Options &opts,
-                             const TaskGroup &context, SharedBatchResources &resources,
-                             unsigned int worker_id, unsigned int thread_id) = 0;
+                             const TaskGroup &context, unsigned int worker_id, unsigned int thread_id) = 0;
 
 protected:
     /**

@@ -2,10 +2,10 @@
 #include "../batch/SharedBatchResources.hpp"
 
 void FastRaxml::do_optimize(std::optional<TreeInfo> &tree, const unsigned int tree_id, const Options &,
-                            const TaskGroup &context, SharedBatchResources &resources, const unsigned int worker_id,
+                            const TaskGroup &context, const unsigned int worker_id,
                             const unsigned int thread_id) {
-    auto &optimizer = resources.get_fast_optimizer();
-    const auto stop_criterion = resources.get_fast_stop_criterion();
+    auto &optimizer = resources->get_fast_optimizer();
+    const auto stop_criterion = resources->get_fast_stop_criterion();
 
     if (context.is_group_leader(worker_id, thread_id) && tree_id == 0) {
         LOG_INFO_TS << this->batch_name << ": Calling RAxML --fast..." << std::endl;
@@ -14,7 +14,7 @@ void FastRaxml::do_optimize(std::optional<TreeInfo> &tree, const unsigned int tr
     auto &tree_info = tree.value();
 
     // reset search state
-    auto &cm = resources.get_fast_cm();
+    auto &cm = resources->get_fast_cm();
     cm.reset_search_state();
 
     // initialize stop criterion

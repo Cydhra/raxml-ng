@@ -20,7 +20,6 @@ public:
     ModelOpt &operator=(ModelOpt &&other) noexcept = default;
 
     void do_optimize(std::optional<TreeInfo> &tree, unsigned int tree_id, const Options &opts, const TaskGroup &context,
-                     SharedBatchResources &resources,
                      unsigned int worker_id, unsigned int thread_id) override;
 
 protected:

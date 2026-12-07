@@ -401,7 +401,7 @@ static std::optional<Tree> lock_clades(const TreeInfo &tree, const SharedBatchRe
 }
 
 void Constrain::do_optimize(std::optional<TreeInfo> &tree, const unsigned int tree_id, const Options &opts,
-                            const TaskGroup &context, SharedBatchResources &, const unsigned int worker_id,
+                            const TaskGroup &context, const unsigned int worker_id,
                             const unsigned int thread_id) {
     auto constraint = lock_clades(tree.value(), *resources);
     if (!constraint) {

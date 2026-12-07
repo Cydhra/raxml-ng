@@ -4,7 +4,7 @@
 #include "../batch/SharedBatchResources.hpp"
 
 void StartTrees::do_optimize(std::optional<TreeInfo> &tree, const unsigned int tree_id, const Options &opts,
-                             const TaskGroup &, SharedBatchResources &, const unsigned int,
+                             const TaskGroup &, const unsigned int,
                              const unsigned int thread_id) {
     assert(!tree.has_value());
 
