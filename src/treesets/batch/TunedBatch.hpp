@@ -325,6 +325,12 @@ protected:
     doubleVector p_values;
 
     /**
+     * The standard error for the p-values resulting from the newton fit of the AU model. If high, the tree may need to
+     * be re-ranked later.
+     */
+    doubleVector error_values;
+
+    /**
      * Decorated inference strategy, set when `update_meta_parameters` is called.
      */
     std::unique_ptr<InferenceHeuristic> heuristic = {};

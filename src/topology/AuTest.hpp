@@ -210,6 +210,13 @@ public:
     [[nodiscard]] const doubleVector &get_p_values() const;
 
     /**
+     * Get the standard deviation of p values after calling `calculate_p_values`.
+     *
+     * @return A vector of error values, in the order of the rows of the persite log-likelihood matrix
+     */
+    [[nodiscard]] const doubleVector &get_error_values() const;
+
+    /**
      * @return p-value for the tree `tree_num`
      */
     [[nodiscard]] double p_value(unsigned int tree_num) const;
@@ -373,6 +380,16 @@ public:
 
     [[nodiscard]] virtual doubleVector get_p_values() const {
         auto &internal_values = test_instance->get_p_values();
+        auto mapped_values = doubleVector(num_input_sequences);
+        for (size_t ext = 0; ext < num_input_sequences; ext++) {
+            mapped_values[ext] = internal_values[external_to_internal.find(ext)->second];
+        }
+
+        return mapped_values;
+    }
+
+    [[nodiscard]] virtual doubleVector get_error_values() const {
+        auto &internal_values = test_instance->get_error_values();
         auto mapped_values = doubleVector(num_input_sequences);
         for (size_t ext = 0; ext < num_input_sequences; ext++) {
             mapped_values[ext] = internal_values[external_to_internal.find(ext)->second];

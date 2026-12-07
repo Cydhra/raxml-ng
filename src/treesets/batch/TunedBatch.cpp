@@ -149,16 +149,20 @@ void TunedBatch::perform_plausibility_check(
         this->p_values.clear();
 
         auto test_p_values = au_test.get_p_values();
-        auto first = test_p_values.begin();
+        auto test_error_values = au_test.get_error_values();
+
+        auto next_pval = test_p_values.begin();
+        auto next_error = test_error_values.begin();
         auto reference_p_count = 0;
 
         // count how many reference trees are plausible
         for (const auto last = test_p_values.begin() +
-                               static_cast<long>(resources->get_reference_persite_loglh().size()); first != last;
-             ++first) {
-            if (*first > SIGNIFICANCE_LEVEL) {
+                               static_cast<long>(resources->get_reference_persite_loglh().size()); next_pval != last;
+             ++next_pval) {
+            if (*next_pval > SIGNIFICANCE_LEVEL) {
                 reference_p_count += 1;
             }
+            ++next_error;
         }
         LOG_DEBUG_TS << "AU Test found " << reference_p_count << " plausible trees in the reference set." << std::endl;
         if (reference_p_count == 0) {
@@ -168,9 +172,11 @@ void TunedBatch::perform_plausibility_check(
         }
 
         // count how many inferred trees are plausible
-        for (const auto last = test_p_values.end(); first != last; ++first) {
-            this->p_values.push_back(*first);
-            if (*first > SIGNIFICANCE_LEVEL) {
+        for (const auto last = test_p_values.end(); next_pval != last; ++next_pval) {
+            this->p_values.push_back(*next_pval);
+            this->error_values.push_back(*next_error++);
+
+            if (*next_pval > SIGNIFICANCE_LEVEL) {
                 this->plausible_tree_count += 1;
             }
         }

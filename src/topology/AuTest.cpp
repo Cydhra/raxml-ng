@@ -292,6 +292,14 @@ const doubleVector &AuTest::get_p_values() const {
     return p_values;
 }
 
+const doubleVector &AuTest::get_error_values() const {
+    if (!finished) {
+        throw std::runtime_error("AU test: please call calculate_p_values before calling get_error_values");
+    }
+
+    return error_values;
+}
+
 double AuTest::p_value(unsigned int tree_num) const {
     assert(tree_num < num_trees);
     return get_p_values().at(tree_num);
