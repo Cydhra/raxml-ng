@@ -31,7 +31,7 @@ TunedBatch &BatchQueue::generate_batch(const unsigned int num_workers, const uns
     return this->batches[batch_name_index];
 }
 
-void BatchQueue::finalize_batch(TunedBatch &batch) {
+void BatchQueue::finalize_batch(TunedBatch &batch, const std::lock_guard<std::mutex> &) {
     LOG_WORKER_TS(LogLevel::info) << "Finalized " << batch.get_name() << " with " << batch.get_plausible_tree_count() <<
             " plausible trees." << std::endl;
     this->unfinished.erase(batch.get_name());
@@ -75,7 +75,7 @@ TunedBatch &BatchQueue::select_next_batch(const MetaParameters &current_paramete
 
             batch.reuse_attempts += 1;
             if (batch.reuse_attempts >= this->max_reuse_attempts) {
-                this->finalize_batch(batch);
+                this->finalize_batch(batch, lock);
             }
         }
     }
@@ -108,7 +108,7 @@ void BatchQueue::finish_batch(TunedBatch &batch) {
 
     if (batch.get_plausible_tree_count() > static_cast<unsigned int>(
             static_cast<double>(this->batch_size) * MINIMUM_SUCCESS_RATE)) {
-        this->finalize_batch(batch);
+        this->finalize_batch(batch, lock);
     }
 
     this->unfinished_plausible_trees = recount_unfinished_trees(this->batches, this->unfinished);

@@ -148,8 +148,9 @@ protected:
      * Finalize a batch and add its plausible tree count to the total count
      *
      * @param batch tuned batch which is in the unfinished queue
+     * @param guard proof that the caller is allowed to modify the batch queue
      */
-    void finalize_batch(TunedBatch &batch);
+    void finalize_batch(TunedBatch &batch, const std::lock_guard<std::mutex> &guard);
 };
 
 
