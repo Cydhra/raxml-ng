@@ -101,11 +101,6 @@ public:
     }
 
     /**
-     * How many of the reference trees should be plausible.
-     */
-    std::unique_ptr<std::atomic_int> expected_plausible_reference_trees = std::make_unique<std::atomic_int>(-1);
-
-    /**
      * @return the current run's MSA
      */
     [[nodiscard]] PartitionedMSA &get_msa() const {
