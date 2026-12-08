@@ -230,6 +230,17 @@ public:
     [[nodiscard]] double p_value(unsigned int tree_num) const;
 
     /**
+     * @return BP bias value for the tree `tree_num`.
+     */
+    [[nodiscard]] double bias_value(unsigned int tree_num) const;
+
+    /**
+     * Calculate the standard deviation of the test statistic (that is, likelihood relative to the next best tree in the
+     * test).
+     */
+    [[nodiscard]] double test_statistic_deviation(unsigned int tree_num) const;
+
+    /**
      * @return log-likelihood for the tree `tree_num`
      */
     [[nodiscard]] double loglh(unsigned int tree_num) const;
@@ -390,6 +401,25 @@ public:
         auto mapped_values = doubleVector(num_input_sequences);
         for (size_t ext = 0; ext < num_input_sequences; ext++) {
             mapped_values[ext] = internal_values[external_to_internal.find(ext)->second];
+        }
+
+        return mapped_values;
+    }
+
+    [[nodiscard]] virtual doubleVector get_bias_values() const {
+        auto &internal_values = test_instance->get_bias_values();
+        auto mapped_values = doubleVector(num_input_sequences);
+        for (size_t ext = 0; ext < num_input_sequences; ext++) {
+            mapped_values[ext] = internal_values[external_to_internal.find(ext)->second];
+        }
+
+        return mapped_values;
+    }
+
+    [[nodiscard]] virtual doubleVector get_test_dev_values() const {
+        auto mapped_values = doubleVector(num_input_sequences);
+        for (size_t ext = 0; ext < num_input_sequences; ext++) {
+            mapped_values[ext] = test_instance->test_statistic_deviation(external_to_internal.find(ext)->second);
         }
 
         return mapped_values;

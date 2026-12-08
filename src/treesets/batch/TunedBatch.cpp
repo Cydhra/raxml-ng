@@ -146,13 +146,12 @@ void TunedBatch::perform_plausibility_check(
     // no barrier required, since batch leader is the one who finishes the AU test
     if (context.is_group_leader(worker_id, thread_id)) {
         this->plausible_tree_count = 0;
-        this->p_values.clear();
+        this->au_test_results.clear();
 
         auto test_p_values = au_test.get_p_values();
         auto test_error_values = au_test.get_error_values();
 
         auto next_pval = test_p_values.begin();
-        auto next_error = test_error_values.begin();
         auto reference_p_count = 0;
 
         // count how many reference trees are plausible
@@ -162,7 +161,6 @@ void TunedBatch::perform_plausibility_check(
             if (*next_pval > SIGNIFICANCE_LEVEL) {
                 reference_p_count += 1;
             }
-            ++next_error;
         }
         LOG_DEBUG_TS << "AU Test found " << reference_p_count << " plausible trees in the reference set." << std::endl;
         if (reference_p_count == 0) {
@@ -172,9 +170,20 @@ void TunedBatch::perform_plausibility_check(
         }
 
         // count how many inferred trees are plausible
+        unsigned int tree = 0;
+        const auto error_values = au_test.get_error_values();
+        const auto bias_values = au_test.get_bias_values();
+        const auto test_dev_values = au_test.get_test_dev_values();
+
         for (const auto last = test_p_values.end(); next_pval != last; ++next_pval) {
-            this->p_values.push_back(*next_pval);
-            this->error_values.push_back(*next_error++);
+            const auto tree_index = resources->get_reference_persite_loglh().size() + tree++;
+
+            this->au_test_results.emplace_back(AuTestResult{
+                *next_pval,
+                error_values[tree_index],
+                bias_values[tree_index],
+                test_dev_values[tree_index],
+            });
 
             if (*next_pval > SIGNIFICANCE_LEVEL) {
                 this->plausible_tree_count += 1;
@@ -346,11 +355,19 @@ std::vector<unsigned int> TunedBatch::per_tree_time() const {
 }
 
 double TunedBatch::get_p_value(const unsigned int tree_id) const {
-    return this->p_values[tree_id];
+    return this->au_test_results[tree_id].p_value;
 }
 
 double TunedBatch::get_err_value(const unsigned int tree_id) const {
-    return this->error_values[tree_id];
+    return this->au_test_results[tree_id].error;
+}
+
+double TunedBatch::get_bias_value(const unsigned int tree_id) const {
+    return this->au_test_results[tree_id].bias;
+}
+
+double TunedBatch::get_test_dev_value(const unsigned int tree_id) const {
+    return this->au_test_results[tree_id].bp_deviation;
 }
 
 unsigned int TunedBatch::get_plausible_tree_count() const {
@@ -383,15 +400,4 @@ std::vector<double> TunedBatch::get_tree_likelihoods() {
     }
 
     return result;
-}
-
-void TunedBatch::get_plausible_trees(std::vector<Tree> &buffer) const {
-    // access to both p-values and topology backups has to be guarded
-    auto guard = std::lock_guard(*this->topology_access);
-
-    for (unsigned int i = 0; i < this->tree_topologies.size(); ++i) {
-        if (this->p_values[i] > SIGNIFICANCE_LEVEL) {
-            buffer.push_back(this->tree_topologies[i]);
-        }
-    }
 }

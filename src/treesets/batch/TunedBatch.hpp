@@ -41,6 +41,16 @@ protected:
     mutable std::string _message;
 };
 
+/**
+ * Results from the last performed AU Test for one tree.
+ */
+struct AuTestResult {
+    double p_value;
+    double error;
+    double bias;
+    double bp_deviation;
+};
+
 class TunedBatch final {
 public:
     TunedBatch(std::string name,
@@ -202,6 +212,18 @@ public:
     [[nodiscard]] double get_err_value(unsigned int tree_id) const;
 
     /**
+     * Get the tree's p-value's BP bias.
+     * @param tree_id the index of the tree within the batch's trees
+     */
+    [[nodiscard]] double get_bias_value(unsigned int tree_id) const;
+
+    /**
+     * Get the tree's test statistic's standard deviation.
+     * @param tree_id the index of the tree within the batch's trees
+     */
+    [[nodiscard]] double get_test_dev_value(unsigned int tree_id) const;
+
+    /**
      * Compute the output tree of the `index`-th tree of this batch.
      *
      * @param tree_id the index of the tree within the batch's trees
@@ -223,17 +245,16 @@ public:
     std::vector<double> get_tree_likelihoods();
 
     /**
-     * Append the plausible trees of this batch to the end of a vector.
-     * The topologies are copied at the end, possible reallocating the given vector object.
-     *
-     * @param buffer a vector which can be extended with tree topologies.
+     * Get batch name for display purposes
      */
-    void get_plausible_trees(std::vector<Tree> &buffer) const;
-
     [[nodiscard]] std::string const &get_name() const {
         return this->name;
     }
 
+    /**
+     * Get the meta parameters currently assigned to the batch. Those can be changed if the new parameters are a superset
+     * of the current ones (otherwise assigning new parameters needs to have special handling in the HeuristicFactory).
+     */
     [[nodiscard]] MetaParameters const &get_parameters() const {
         return this->meta_parameters;
     }
@@ -335,19 +356,13 @@ protected:
     std::vector<Tree> tree_topologies{};
 
     /**
-     * The finished AU test p values, which are updated whenever the AU test is run. These values refer to the backup
+     * The finished AU test results, which are updated whenever the AU test is run. These values refer to the backup
      * topologies at all times, since the batch might have progressed since the last AU test.
      * Access to this member has to be guarded with the topology_access mutex to avoid concurrent reading and
      * modification.
      * The vector only contains p-value for the batch trees, the p-values of the reference topologies are not included.
      */
-    doubleVector p_values;
-
-    /**
-     * The standard error for the p-values resulting from the newton fit of the AU model. If high, the tree may need to
-     * be re-ranked later.
-     */
-    doubleVector error_values;
+    std::vector<AuTestResult> au_test_results;
 
     /**
      * Decorated inference strategy, set when `update_meta_parameters` is called.

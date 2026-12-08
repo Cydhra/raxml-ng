@@ -451,7 +451,7 @@ const doubleVector &AuTest::get_error_values() const {
     return error_values;
 }
 
-const doubleVector & AuTest::get_bias_values() const {
+const doubleVector &AuTest::get_bias_values() const {
     if (!finished) {
         throw std::runtime_error("AU test: please call calculate_p_values before calling get_bias_values");
     }
@@ -462,6 +462,41 @@ const doubleVector & AuTest::get_bias_values() const {
 double AuTest::p_value(const unsigned int tree_num) const {
     assert(tree_num < num_trees);
     return get_p_values().at(tree_num);
+}
+
+double AuTest::bias_value(const unsigned int tree_num) const {
+    assert(tree_num < num_trees);
+    return get_bias_values().at(tree_num);
+}
+
+double AuTest::test_statistic_deviation(const unsigned int tree_num) const {
+    assert(tree_num < num_trees);
+    assert(normalized_statistics); // doesnt make sense before the test is allocated
+    assert(finished); // doesn't make sense before the AU test is finished. Technically, only normalize needs to have
+    // been called, but that is the last step before calculating the p-values and we use this deviation in judging their
+    // stability
+
+    // find scale closest to 1
+    size_t best_scale = 0;
+    auto scale_diff = std::abs(this->scales[0] - 1.0);
+    for (size_t i = 1; i < scales.size(); i++) {
+        if (std::abs(this->scales[i] - 1.0) < scale_diff) {
+            best_scale = i;
+            scale_diff = std::abs(this->scales[i] - 1.0);
+        }
+    }
+
+    // calculate standard deviation of the normalized statistics at scale 1 for the tree.
+    // TODO replace this with a version with better numerical stability
+    double sum = 0.0, sq_sum = 0.0;
+    for (size_t i = 0; i < num_replicates[best_scale]; i++) {
+        const auto v = normalized_statistics[best_scale][tree_num * num_replicates[best_scale] + i];
+        sum += v;
+        sq_sum += v * v;
+    }
+
+    const auto mean = sum / static_cast<double>(num_replicates[best_scale]);
+    return sqrt(sq_sum / static_cast<double>(num_replicates[best_scale]) - mean * mean);
 }
 
 double AuTest::loglh(const unsigned int tree_num) const {
