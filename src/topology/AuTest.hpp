@@ -340,34 +340,14 @@ public:
 
     AuTestRunner & operator=(AuTestRunner &&other) noexcept = default;
 
-    virtual void run_test(const unsigned int thread_id) {
-        assert(thread_id < barrier.threads_required());
-        if (!this->test_instance) {
-            throw RaxmlException("The AuTest instance has not been initialized");
-        }
-
-        const auto assignment = get_thread_assignment(thread_id);
-
-        if (!assignment.empty()) {
-            this->test_instance->run_bootstrap(assignment.size(), assignment.front());
-        }
-        barrier.enter();
-
-        if (thread_id == 0) {
-            this->test_instance->calculate_maximum(filtered_persite_vectors.size());
-        }
-        barrier.enter();
-
-        if (!assignment.empty()) {
-            this->test_instance->calculate_bp_distributions(assignment.front(), assignment.size());
-        }
-        barrier.enter();
-
-        if (thread_id == 0) {
-            this->test_instance->free_maximum();
-            this->test_instance->calculate_p_values(filtered_persite_vectors.size());
-        }
-    }
+    /**
+     * Run the AU test.
+     * This method will load-balance automatically.
+     *
+     * @param thread_id thread id of the calling thread. All threads participating in the test must have ascendinding IDs
+     * starting at 0, which is the leader.
+     */
+    virtual void run_test(unsigned int thread_id);
 
     [[nodiscard]] virtual bool is_finished() const {
         return test_instance->is_finished();
@@ -445,51 +425,12 @@ protected:
     /**
      * Test if two persite log likelihood vectors are the same within a negligible epsilon.
      */
-    static bool persite_lnl_equal(const std::vector<doubleVector> &vector, const std::vector<const double *> &other) {
-        for (size_t part_id = 0; part_id < vector.size(); part_id++) {
-            auto &partition = vector[part_id];
-
-            for (size_t pattern_id = 0; pattern_id < partition.size(); pattern_id++) {
-                if (std::abs(partition[pattern_id] - other[part_id][pattern_id]) > 1E-5) {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
+    static bool persite_lnl_equal(const std::vector<doubleVector> &vector, const std::vector<const double *> &other);
 
     /**
      * Append pointers to the entries in persite_loglh to the back of loglh_matrices.
      */
-    void append_persite_lnl_vectors(
-        const std::vector<std::vector<doubleVector> > &persite_loglh
-    ) {
-        for (const auto & vector : persite_loglh) {
-            bool skip = false;
-
-            for (size_t compare = 0; compare < filtered_persite_vectors.size(); compare++) {
-                if (persite_lnl_equal(vector, filtered_persite_vectors[compare])) {
-                    LOG_INFO << "Vector " << num_input_sequences << " found to be identical to vector " << external_to_internal[compare] << ". Removing from test." << std::endl;
-                    external_to_internal[num_input_sequences] = compare;
-                    skip = true;
-                    break;
-                }
-            }
-
-            if (!skip) {
-                std::vector<const double *> partition_loglh;
-                partition_loglh.reserve(vector.size());
-                for (auto &partition: vector) {
-                    partition_loglh.push_back(partition.data());
-                }
-
-                external_to_internal[num_input_sequences] = filtered_persite_vectors.size();
-                filtered_persite_vectors.push_back(partition_loglh);
-            }
-
-            num_input_sequences += 1;
-        }
-    }
+    void append_persite_lnl_vectors(const std::vector<std::vector<doubleVector> > &persite_loglh);
 
     /**
      * Assign some of the input sequences to the current thread.
@@ -498,12 +439,7 @@ protected:
      * @return an assignment of input sequences to the current thread. Contiguous in best-effort manor, but not guaranteed
      * to be so
      */
-    [[nodiscard]] std::vector<size_t> get_thread_assignment(const unsigned int thread_id) const {
-        IDVector work(filtered_persite_vectors.size(), 0);
-        std::iota(work.begin(), work.end(), 0);
-        ContiguousCoarseLoadBalancer load_balancer{};
-        return load_balancer.get_proc_assignments(work, barrier.threads_required(), thread_id);
-    }
+    [[nodiscard]] std::vector<size_t> get_thread_assignment(unsigned int thread_id) const;
 };
 
 class OneshotAuTestRunner : public AuTestRunner {
@@ -548,71 +484,24 @@ public:
 
     RepeatableAuTestRunner & operator=(RepeatableAuTestRunner &&other) noexcept = default;
 
-    void run_test(const unsigned thread_id) override {
-        barrier.enter();
+    /**
+     * Run the AU test.
+     * This method bootstraps all input persite likelihood vectors which have not been bootstrapped before,
+     * and will load-balance automatically.
+     *
+     * @param thread_id thread id of the calling thread. All threads participating in the test must have ascendinding IDs
+     * starting at 0, which is the leader.
+     */
+    void run_test(unsigned thread_id) override;
 
-        IDVector work;
-        for (size_t i = 0; i < bootstrapped.size(); i++) {
-            if (bootstrapped[i] == 0) {
-                work.push_back(i);
-                // the non-bootstrapped sequences should be contiguous
-                assert(work.size() == 1 || *(work.end() - 2) == i - 1);
-            }
-        }
-        ContiguousCoarseLoadBalancer load_balancer{};
-        auto assignment = load_balancer.get_proc_assignments(work, barrier.threads_required(), thread_id);
-
-        // wait until every thread has an assignment, because we will edit the bootstrapped vector after.
-        barrier.enter();
-
-        if (!assignment.empty()) {
-            this->test_instance->run_bootstrap(assignment.size(), assignment.front());
-                // mark those inputs that were bootstrapped as initialized
-            for (auto i = assignment.front(); i < assignment.front() + assignment.size(); i++)
-                bootstrapped[i] = 1;
-        }
-        barrier.enter();
-
-        if (thread_id == 0) {
-            this->test_instance->calculate_maximum(filtered_persite_vectors.size());
-        }
-        barrier.enter();
-
-        assignment = get_thread_assignment(thread_id);
-        if (!assignment.empty()) {
-            this->test_instance->calculate_bp_distributions(assignment.front(), assignment.size());
-        }
-        barrier.enter();
-
-        if (thread_id == 0) {
-            this->test_instance->free_maximum();
-            this->test_instance->calculate_p_values(filtered_persite_vectors.size());
-        }
-    }
-
-    virtual void replace_test_vectors(const unsigned int start_index, const std::vector<std::vector<doubleVector>> &new_vectors) {
-        assert(start_index <= num_input_sequences);
-        const auto internal_index = start_index == num_input_sequences ? filtered_persite_vectors.size() : external_to_internal.find(start_index)->second;
-
-        // throw out old reference set
-        filtered_persite_vectors.resize(internal_index);
-        num_input_sequences = start_index;
-
-        // deduplicate and append new vectors
-        append_persite_lnl_vectors(new_vectors);
-
-        // create a vector view of the newly appended vectors
-        std::vector<std::vector<const double *>> new_persite_vectors;
-        for (size_t i = internal_index; i < filtered_persite_vectors.size(); i++) {
-            new_persite_vectors.push_back(filtered_persite_vectors[i]);
-        }
-
-        test_instance->replace_persite_loglh(internal_index, new_persite_vectors);
-
-        // reset bootstrapped array
-        bootstrapped.resize(internal_index);
-        bootstrapped.resize(filtered_persite_vectors.size(), 0);
-    }
+    /**
+     * Replace all likelihood vectors starting at the given start_index with a set of new vectors.
+     * All new vectors will be bootstrapped again, the other ones keep their replicates.
+     *
+     * @param start_index the index where to start replacing vectors. Usually this should be the first index that is not in the reference set, but it doesn't have to be
+     * @param new_vectors new vectors to append to the test. The new total number of vectors in the test must be equal or lower than the previous number
+     */
+    virtual void replace_test_vectors(unsigned int start_index, const std::vector<std::vector<doubleVector>> &new_vectors);
 
 protected:
     std::vector<uint8_t> bootstrapped;
