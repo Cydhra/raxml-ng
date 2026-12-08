@@ -5,6 +5,14 @@
  */
 constexpr double MINIMUM_SUCCESS_RATE = 0.5;
 
+static bool is_plausible(const double p_value, const double plausibility_threshold) {
+    return p_value >= plausibility_threshold;
+}
+
+static bool is_certain(const double p_value, const double error, const double plausibility_threshold) {
+    return p_value - error >= plausibility_threshold;
+}
+
 TunedBatch &BatchQueue::generate_batch(const unsigned int num_workers, const unsigned int num_threads,
                                        const std::lock_guard<std::mutex> &) {
     const std::string name_prefix = "Batch";
@@ -38,8 +46,8 @@ void BatchQueue::finalize_batch(TunedBatch &batch, const std::lock_guard<std::mu
 
     for (unsigned int i = 0; i < batch.get_batch_size(); i++) {
         const auto p_value = batch.get_p_value(i);
-        if (p_value >= SIGNIFICANCE_LEVEL) {
-            if (p_value - batch.get_err_value(i) >= SIGNIFICANCE_LEVEL) {
+        if (is_plausible(p_value, resources->get_plausibility_threshold())) {
+            if (is_certain(p_value, batch.get_err_value(i), resources->get_plausibility_threshold())) {
                 finalized_plausible_trees.push_back(batch.get_tree(i));
             } else {
                 finalized_uncertain_trees.push_back(UncertainTree_t {
@@ -113,7 +121,8 @@ std::optional<RetestBatch> BatchQueue::select_next_retest() {
 }
 
 static std::pair<unsigned int, unsigned int> recount_unfinished_trees(const std::deque<TunedBatch> &batches,
-                                             std::unordered_set<std::string> unfinished) {
+                                             std::unordered_set<std::string> unfinished,
+                                             const double plausibility_threshold) {
     // this can be subject to race conditions, however we accept it, since it will at worst underestimate the amount of
     // plausible trees from unfinished batches.
     unsigned int unfinished_plausible = 0, unfinished_uncertain = 0;
@@ -121,8 +130,8 @@ static std::pair<unsigned int, unsigned int> recount_unfinished_trees(const std:
         if (unfinished.find(batch_ref.get_name()) != unfinished.cend()) {
             for (unsigned int i = 0; i < batch_ref.get_batch_size(); i++) {
                 const auto p_value = batch_ref.get_p_value(i);
-                if (p_value >= SIGNIFICANCE_LEVEL) {
-                    if (p_value - batch_ref.get_err_value(i) >= SIGNIFICANCE_LEVEL) {
+                if (is_plausible(p_value, plausibility_threshold)) {
+                    if (is_certain(p_value, batch_ref.get_err_value(i), plausibility_threshold)) {
                         unfinished_plausible += 1;
                     } else {
                         unfinished_uncertain += 1;
@@ -143,7 +152,7 @@ void BatchQueue::finish_batch(TunedBatch &batch) {
         this->finalize_batch(batch, lock);
     }
 
-    auto [plausible, uncertain] = recount_unfinished_trees(this->batches, this->unfinished);
+    auto [plausible, uncertain] = recount_unfinished_trees(this->batches, this->unfinished, resources->get_plausibility_threshold());
     this->unfinished_plausible_trees = plausible;
     this->unfinished_uncertain_trees = uncertain;
 
@@ -157,7 +166,7 @@ void BatchQueue::finish_retest(const RetestBatch &batch) {
     for (unsigned int i = 0; i < batch.get_batch_size(); i++) {
         const auto p_value = batch.get_p_value(i);
         // TODO replace with opts.significance_level
-        if (p_value >= SIGNIFICANCE_LEVEL) {
+        if (is_plausible(p_value, resources->get_plausibility_threshold())) {
             finalized_plausible_trees.push_back(batch.get_tree(i));
             plausible += 1;
         }
@@ -172,8 +181,8 @@ std::vector<Tree> const& BatchQueue::plausible_trees() {
         if (unfinished.find(batch.get_name()) != unfinished.end() && in_flight.find(batch.get_name()) == in_flight.end()) {
             for (unsigned int i = 0; i < batch.get_batch_size(); i++) {
                 const auto p_value = batch.get_p_value(i);
-                if (p_value >= SIGNIFICANCE_LEVEL) {
-                    if (p_value - batch.get_err_value(i) >= SIGNIFICANCE_LEVEL) {
+                if (is_plausible(p_value, resources->get_plausibility_threshold())) {
+                    if (is_certain(p_value, batch.get_err_value(i), resources->get_plausibility_threshold())) {
                         this->finalized_plausible_trees.emplace_back(batch.get_tree(i));
                     } else {
                         this->finalized_uncertain_trees.emplace_back(UncertainTree_t {

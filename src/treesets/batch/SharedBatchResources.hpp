@@ -31,19 +31,24 @@ public:
                          const std::vector<std::vector<doubleVector> > &reference_persite_loglh,
                          const unsigned int batch_size,
                          unsigned int seed,
-                         const double pythia_score) : msa(msa),
+                         const double pythia_score) : plausibility_threshold(opts.au_cutoff),
+                                                      msa(msa),
                                                       tip_msa_idmap(std::make_shared<IDVector>(tip_msa_idmap)),
                                                       reference_ml_trees(std::make_shared<TreeList>(initial_ml_trees)),
                                                       reference_persite_loglh(
                                                           std::make_shared<std::vector<std::vector<doubleVector> > >(
                                                               reference_persite_loglh)),
                                                       gate(std::make_shared<EbgGate>(
-                                                          opts, baseline_tree, this->reference_ml_trees)),
+                                                              opts, baseline_tree, this->reference_ml_trees)
+                                                      )
+                                                      ,
                                                       parsimony_source(std::make_shared<ParsimonySource>(seed)),
                                                       constrained_parsimony_sampling(
                                                           std::make_shared<ParsimonySamplerSource>(
                                                               parsimony_source, gate, seed, initial_ml_trees,
-                                                              baseline_tree)),
+                                                              baseline_tree)
+                                                      )
+                                                      ,
                                                       greedy_split_sampling(
                                                           std::make_shared<SplitSamplerSource>(
                                                               parsimony_source, gate, seed, initial_ml_trees,
@@ -98,6 +103,10 @@ public:
 
     ~SharedBatchResources() {
         for (const auto s: collapsed_split_sets) corax_utree_splitset_destroy(s);
+    }
+
+    [[nodiscard]] double get_plausibility_threshold() const {
+        return this->plausibility_threshold;
     }
 
     /**
@@ -231,6 +240,12 @@ public:
     }
 
 protected:
+    /* ***********************
+     * Settings
+     * ***********************/
+
+    double plausibility_threshold;
+
     /* ***********************
      * MSA and Input trees
      * ***********************/
