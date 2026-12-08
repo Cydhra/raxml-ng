@@ -5,13 +5,25 @@
  */
 constexpr double MINIMUM_SUCCESS_RATE = 0.5;
 
+/**
+ * The minimum number of standard errors a p-value must be above the threshold to be considered certain.
+ * This value was hand-tuned.
+ */
+constexpr double ERROR_THRESHOLD = 0.5;
+
+/**
+ * The maximum ratio between BP bias and BP standard deviation that the p-value may have to be considered certain.
+ * This value was hand-tuned.
+ */
+constexpr double DEVIATION_THRESHOLD = 0.25;
+
 static bool is_plausible(const double p_value, const double plausibility_threshold) {
     return p_value >= plausibility_threshold;
 }
 
 static bool is_certain(const double p_value, const double error, const double bias, const double test_dev,
                        const bool converged, const double plausibility_threshold) {
-    return p_value - error >= plausibility_threshold && bias / test_dev < 0.25 && converged;
+    return p_value - ERROR_THRESHOLD * error >= plausibility_threshold && bias / test_dev < DEVIATION_THRESHOLD && converged;
 }
 
 TunedBatch &BatchQueue::generate_batch(const unsigned int num_workers, const unsigned int num_threads,
