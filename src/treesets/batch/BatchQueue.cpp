@@ -112,18 +112,27 @@ std::optional<RetestBatch> BatchQueue::select_next_retest() {
     return RetestBatch(resources, std::move(batch_trees), std::move(batch_persite_lnl));
 }
 
-static unsigned int recount_unfinished_trees(const std::deque<TunedBatch> &batches,
+static std::pair<unsigned int, unsigned int> recount_unfinished_trees(const std::deque<TunedBatch> &batches,
                                              std::unordered_set<std::string> unfinished) {
     // this can be subject to race conditions, however we accept it, since it will at worst underestimate the amount of
     // plausible trees from unfinished batches.
-    unsigned int unfinished_plausible = 0;
+    unsigned int unfinished_plausible = 0, unfinished_uncertain = 0;
     for (auto &batch_ref: batches) {
         if (unfinished.find(batch_ref.get_name()) != unfinished.cend()) {
-            unfinished_plausible += batch_ref.get_plausible_tree_count();
+            for (unsigned int i = 0; i < batch_ref.get_batch_size(); i++) {
+                const auto p_value = batch_ref.get_p_value(i);
+                if (p_value >= SIGNIFICANCE_LEVEL) {
+                    if (p_value - batch_ref.get_err_value(i) >= SIGNIFICANCE_LEVEL) {
+                        unfinished_plausible += 1;
+                    } else {
+                        unfinished_uncertain += 1;
+                    }
+                }
+            }
         }
     }
 
-    return unfinished_plausible;
+    return {unfinished_plausible, unfinished_uncertain};
 }
 
 void BatchQueue::finish_batch(TunedBatch &batch) {
@@ -134,7 +143,10 @@ void BatchQueue::finish_batch(TunedBatch &batch) {
         this->finalize_batch(batch, lock);
     }
 
-    this->unfinished_plausible_trees = recount_unfinished_trees(this->batches, this->unfinished);
+    auto [plausible, uncertain] = recount_unfinished_trees(this->batches, this->unfinished);
+    this->unfinished_plausible_trees = plausible;
+    this->unfinished_uncertain_trees = uncertain;
+
     this->in_flight.erase(batch.get_name());
 }
 
@@ -158,8 +170,20 @@ std::vector<Tree> const& BatchQueue::plausible_trees() {
 
     for (auto &batch : batches) {
         if (unfinished.find(batch.get_name()) != unfinished.end() && in_flight.find(batch.get_name()) == in_flight.end()) {
-            // TODO exclude uncertain trees
-            batch.get_plausible_trees(this->finalized_plausible_trees);
+            for (unsigned int i = 0; i < batch.get_batch_size(); i++) {
+                const auto p_value = batch.get_p_value(i);
+                if (p_value >= SIGNIFICANCE_LEVEL) {
+                    if (p_value - batch.get_err_value(i) >= SIGNIFICANCE_LEVEL) {
+                        this->finalized_plausible_trees.emplace_back(batch.get_tree(i));
+                    } else {
+                        this->finalized_uncertain_trees.emplace_back(UncertainTree_t {
+                            batch.get_tree(i),
+                            batch.get_per_site_lnl(i)
+                        });
+                    }
+                }
+            }
+
             unfinished.erase(batch.get_name());
             batch.finalize();
         }

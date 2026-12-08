@@ -151,6 +151,11 @@ protected:
     unsigned int unfinished_plausible_trees = 0;
 
     /**
+     * Number of uncertain trees in batches that are unfinished and thus could change again.
+     */
+    unsigned int unfinished_uncertain_trees = 0;
+
+    /**
      * The number of trees to generate per batch.
      */
     unsigned int batch_size;
