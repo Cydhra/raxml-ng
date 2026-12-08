@@ -141,12 +141,16 @@ void BatchQueue::finish_batch(TunedBatch &batch) {
 void BatchQueue::finish_retest(const RetestBatch &batch) {
     const std::lock_guard lock(batch_mutex);
 
+    unsigned int plausible = 0;
     for (unsigned int i = 0; i < batch.get_batch_size(); i++) {
         const auto p_value = batch.get_p_value(i);
+        // TODO replace with opts.significance_level
         if (p_value >= SIGNIFICANCE_LEVEL) {
             finalized_plausible_trees.push_back(batch.get_tree(i));
+            plausible += 1;
         }
     }
+    LOG_INFO_TS << "Precision test found " << plausible << " plausible trees out of " << batch.get_batch_size() << " uncertain candidates." << std::endl;
 }
 
 std::vector<Tree> const& BatchQueue::plausible_trees() {

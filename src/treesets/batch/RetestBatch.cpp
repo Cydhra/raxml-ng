@@ -17,15 +17,11 @@ void RetestBatch::run_test(const TaskGroup &context, const unsigned int worker_i
         auto p_values_iter = au_p_values.begin() + reference_tree_count;
         auto au_err_values = au_test.get_error_values();
         auto err_values_iter = au_err_values.begin() + reference_tree_count;
-        auto plausible = 0;
 
         for (unsigned int i = 0; i < trees.size(); i++) {
             p_values[i] = *p_values_iter++;
             error_values[i] = *err_values_iter++;
-            plausible += 1;
         }
-
-        LOG_INFO_TS << "Precision test found " << plausible << " plausible trees out of " << trees.size() << " uncertain candidates." << std::endl;
     }
 }
 
