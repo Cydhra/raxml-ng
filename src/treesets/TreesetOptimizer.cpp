@@ -161,7 +161,10 @@ BatchTask TreesetOptimizer::next_work_unit() {
         BatchTask runner = [this, retest_batch](const TaskGroup &context, const unsigned int worker_id,
                                      const unsigned int thread_id) {
             retest_batch->run_test(context, worker_id, thread_id);
-            this->batch_queue.finish_retest(*retest_batch);
+
+            if (context.is_group_leader(worker_id, thread_id)) {
+                this->batch_queue.finish_retest(*retest_batch);
+            }
         };
 
         return runner;
