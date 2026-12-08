@@ -126,7 +126,7 @@ void TunedBatch::perform_au_test(RepeatableAuTestRunner &au_test, const TaskGrou
 
     // replace the reference set in the AU test with new references
     if (context.is_group_leader(worker_id, thread_id)) {
-        au_test.replace_reference_set(resources->get_reference_persite_loglh().size(), batch_persite_logh);
+        au_test.replace_test_vectors(resources->get_reference_persite_loglh().size(), batch_persite_logh);
     }
     context.enter_barrier();
 

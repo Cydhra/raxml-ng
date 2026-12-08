@@ -590,7 +590,7 @@ public:
         }
     }
 
-    virtual void replace_reference_set(const unsigned int start_index, const std::vector<std::vector<doubleVector>> &new_vectors) {
+    virtual void replace_test_vectors(const unsigned int start_index, const std::vector<std::vector<doubleVector>> &new_vectors) {
         assert(start_index <= num_input_sequences);
         const auto internal_index = start_index == num_input_sequences ? filtered_persite_vectors.size() : external_to_internal.find(start_index)->second;
 
