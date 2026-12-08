@@ -345,18 +345,30 @@ std::vector<unsigned int> TunedBatch::per_tree_time() const {
     return per_tree_samples;
 }
 
+double TunedBatch::get_p_value(const unsigned int tree_id) const {
+    return this->p_values[tree_id];
+}
+
+double TunedBatch::get_err_value(const unsigned int tree_id) const {
+    return this->error_values[tree_id];
+}
+
 unsigned int TunedBatch::get_plausible_tree_count() const {
     return this->plausible_tree_count;
 }
 
-Tree TunedBatch::get_tree(const unsigned int index) const {
+Tree TunedBatch::get_tree(const unsigned int tree_id) const {
     auto guard = std::lock_guard(*this->topology_access);
 
     if (this->tree_topologies.empty()) {
         throw RaxmlException("cannot obtain trees from non-optimized batch");
     }
 
-    return this->tree_topologies[index];
+    return this->tree_topologies[tree_id];
+}
+
+std::vector<doubleVector> TunedBatch::get_per_site_lnl(const unsigned int tree_id) const {
+    return this->batch_persite_logh[tree_id];
 }
 
 std::vector<double> TunedBatch::get_tree_likelihoods() {

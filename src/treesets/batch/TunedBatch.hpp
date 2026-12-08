@@ -190,13 +190,32 @@ public:
     [[nodiscard]] std::vector<unsigned int> per_tree_time() const;
 
     /**
+     * Get the tree's p-value after AU test.
+     * @param tree_id the index of the tree within the batch's trees
+     */
+    [[nodiscard]] double get_p_value(unsigned int tree_id) const;
+
+    /**
+     * Get the tree's p-value's standard deviation after AU test.
+     * @param tree_id the index of the tree within the batch's trees
+     */
+    [[nodiscard]] double get_err_value(unsigned int tree_id) const;
+
+    /**
      * Compute the output tree of the `index`-th tree of this batch.
      *
-     * @param index the index of the tree within the batch's trees
+     * @param tree_id the index of the tree within the batch's trees
      *
      * @return a tree object generated from the information in all partitions of the TreeInfo object
      */
-    [[nodiscard]] Tree get_tree(unsigned int index) const;
+    [[nodiscard]] Tree get_tree(unsigned int tree_id) const;
+
+    /**
+     * Get a copy of the tree's per-site log-likelihood values. Those are only populated after inference.
+     *
+     * @param tree_id the index of the tree within the batch's trees
+     */
+    [[nodiscard]] std::vector<doubleVector> get_per_site_lnl(unsigned int tree_id) const;
 
     /**
      * @return the log-likelihoods of all trees in order of the trees

@@ -57,7 +57,7 @@ public:
      * @return the number of plausible trees found so far
      */
     unsigned int num_plausible_trees() const {
-        return this->finalized_plausible_trees + this->unfinished_plausible_trees;
+        return this->finalized_plausible_trees.size() + this->unfinished_plausible_trees;
     }
 
     /**
@@ -90,8 +90,7 @@ protected:
     LoadBalancer &load_balancer;
 
     /**
-     * List of all batches that are being inferred or were inferred by the optimizer. It is initialized with a
-     * minimum number of batches, and is extended whenever more batches are required.
+     * List of all batches that are being inferred or were inferred by the optimizer.
      *
      * Some of the batches might already be finalized.
      * There is, however, no guarantee that the finalized batches are contiguous.
@@ -102,7 +101,7 @@ protected:
     std::deque<TunedBatch> batches;
 
     /**
-     * Because some batches can be reused after inference if they did not achieve
+     * A set of names of batches which have not been inferred or can be reused.
      */
     std::unordered_set<std::string> unfinished = {};
 
@@ -116,9 +115,20 @@ protected:
     std::unordered_set<std::string> in_flight = {};
 
     /**
-     * Number of plausible trees that finalized batches provide right now.
+     * Tree topologies already declared plausible. These have been removed from batches, and will not need to be touched
+     * again.
      */
-    unsigned int finalized_plausible_trees = 0;
+    std::vector<Tree> finalized_plausible_trees;
+
+    typedef struct UncertainTree {
+        Tree info;
+        std::vector<doubleVector> per_site_lnl;
+    } UncertainTree_t;
+
+    /**
+     * Tree topologies already declared plausible but which require a more thorough AU-Test again to confirm.
+     */
+    std::vector<UncertainTree_t> finalized_uncertain_trees;
 
     /**
      * Number of plausible trees in batches that are unfinished and thus could change again.

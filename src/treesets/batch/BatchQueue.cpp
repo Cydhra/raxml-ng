@@ -35,8 +35,22 @@ void BatchQueue::finalize_batch(TunedBatch &batch) {
     LOG_WORKER_TS(LogLevel::info) << "Finalized " << batch.get_name() << " with " << batch.get_plausible_tree_count() <<
             " plausible trees." << std::endl;
     this->unfinished.erase(batch.get_name());
+
+    for (unsigned int i = 0; i < batch.get_batch_size(); i++) {
+        const auto p_value = batch.get_p_value(i);
+        if (p_value >= SIGNIFICANCE_LEVEL) {
+            if (p_value - batch.get_err_value(i) >= SIGNIFICANCE_LEVEL) {
+                finalized_plausible_trees.push_back(batch.get_tree(i));
+            } else {
+                finalized_uncertain_trees.push_back(UncertainTree_t {
+                    batch.get_tree(i),
+                    batch.get_per_site_lnl(i),
+                });
+            }
+        }
+    }
+
     batch.finalize();
-    this->finalized_plausible_trees += batch.get_plausible_tree_count();
 }
 
 TunedBatch &BatchQueue::select_next_batch(const MetaParameters &current_parameters, const unsigned int num_workers,
