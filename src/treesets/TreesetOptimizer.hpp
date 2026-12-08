@@ -160,7 +160,7 @@ public:
      *
      * @return A new vector instance containing all plausible tree topologies.
      */
-    std::vector<Tree> get_plausible_trees() const;
+    std::vector<Tree> get_plausible_trees();
 };
 
 

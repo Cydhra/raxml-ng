@@ -268,7 +268,7 @@ std::vector<Tree> TreesetOptimizer::get_all_trees() const {
 }
 
 
-std::vector<Tree> TreesetOptimizer::get_plausible_trees() const {
+std::vector<Tree> TreesetOptimizer::get_plausible_trees() {
     auto plausible_set = std::vector<Tree>();
 
     for (auto &tree: batch_queue.plausible_trees()) {

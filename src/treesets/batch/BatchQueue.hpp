@@ -66,7 +66,7 @@ public:
      * Collect and get all plausible trees that have been inferred in the batch queue.
      * This also collects trees from unfinished batches.
      */
-    std::vector<Tree> const& plausible_trees() const;
+    [[nodiscard]] std::vector<Tree> const& plausible_trees();
 
     /**
      * @return the number of plausible trees found so far

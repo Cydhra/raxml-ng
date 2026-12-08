@@ -149,7 +149,17 @@ void BatchQueue::finish_retest(const RetestBatch &batch) {
     }
 }
 
-std::vector<Tree> const& BatchQueue::plausible_trees() const {
-    // TODO get trees from unfinished batches.
+std::vector<Tree> const& BatchQueue::plausible_trees() {
+    const std::lock_guard lock(batch_mutex);
+
+    for (auto &batch : batches) {
+        if (unfinished.find(batch.get_name()) != unfinished.end() && in_flight.find(batch.get_name()) == in_flight.end()) {
+            // TODO exclude uncertain trees
+            batch.get_plausible_trees(this->finalized_plausible_trees);
+            unfinished.erase(batch.get_name());
+            batch.finalize();
+        }
+    }
+
     return this->finalized_plausible_trees;
 }
