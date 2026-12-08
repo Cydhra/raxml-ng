@@ -174,6 +174,7 @@ void TunedBatch::perform_plausibility_check(
         const auto error_values = au_test.get_error_values();
         const auto bias_values = au_test.get_bias_values();
         const auto test_dev_values = au_test.get_test_dev_values();
+        const auto converged_status = au_test.get_converged();
 
         for (const auto last = test_p_values.end(); next_pval != last; ++next_pval) {
             const auto tree_index = resources->get_reference_persite_loglh().size() + tree++;
@@ -183,6 +184,7 @@ void TunedBatch::perform_plausibility_check(
                 error_values[tree_index],
                 bias_values[tree_index],
                 test_dev_values[tree_index],
+                converged_status[tree_index] == 0
             });
 
             if (*next_pval > SIGNIFICANCE_LEVEL) {
@@ -369,6 +371,11 @@ double TunedBatch::get_bias_value(const unsigned int tree_id) const {
 double TunedBatch::get_test_dev_value(const unsigned int tree_id) const {
     return this->au_test_results[tree_id].bp_deviation;
 }
+
+bool TunedBatch::p_value_converged(const unsigned int tree_id) const {
+    return this->au_test_results[tree_id].converged;
+}
+
 
 unsigned int TunedBatch::get_plausible_tree_count() const {
     return this->plausible_tree_count;

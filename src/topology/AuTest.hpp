@@ -43,6 +43,7 @@ public:
                                       p_values(persite_loglh.size()),
                                       error_values(persite_loglh.size()),
                                       bias_values(persite_loglh.size()),
+                                      converged(persite_loglh.size()),
                                       finished(false),
                                       scales(std::move(scales)),
                                       num_replicates(std::move(num_replicates)),
@@ -59,6 +60,9 @@ public:
                                       replicate_weights(std::move(other.replicate_weights)),
                                       replicate_maximum(std::move(other.replicate_maximum)),
                                       p_values(std::move(other.p_values)),
+                                      error_values(std::move(other.error_values)),
+                                      bias_values(std::move(other.bias_values)),
+                                      converged(std::move(other.converged)),
                                       finished(other.finished),
                                       scales(std::move(other.scales)),
                                       num_replicates(std::move(other.num_replicates)),
@@ -77,6 +81,9 @@ public:
         msa = std::move(other.msa);
         persite_loglh = std::move(other.persite_loglh);
         p_values = std::move(other.p_values);
+        error_values = std::move(other.error_values);
+        bias_values = std::move(other.bias_values);
+        converged = std::move(other.converged);
         finished = other.finished;
         seed = other.seed;
         pvalue_cutoff = other.pvalue_cutoff;
@@ -225,6 +232,11 @@ public:
     [[nodiscard]] const doubleVector &get_bias_values() const;
 
     /**
+     * Get the convergence status of individual p-values
+     */
+    [[nodiscard]] const uintVector &get_converged_status() const;
+
+    /**
      * @return p-value for the tree `tree_num`
      */
     [[nodiscard]] double p_value(unsigned int tree_num) const;
@@ -321,6 +333,11 @@ private:
      * If the bias is large, the AU test should not be trusted and a user may repeat it with higher replicate counts.
      */
     doubleVector bias_values;
+
+    /**
+     * Whether the p-values of individual trees converged.
+     */
+    uintVector converged;
 
     /**
      * True if calculate_p_values has been called and the test statistics have not been changed since then
@@ -420,6 +437,16 @@ public:
         auto mapped_values = doubleVector(num_input_sequences);
         for (size_t ext = 0; ext < num_input_sequences; ext++) {
             mapped_values[ext] = test_instance->test_statistic_deviation(external_to_internal.find(ext)->second);
+        }
+
+        return mapped_values;
+    }
+
+    [[nodiscard]] virtual uintVector get_converged() const {
+        auto &internal_values = test_instance->get_converged_status();
+        auto mapped_values = uintVector(num_input_sequences);
+        for (size_t ext = 0; ext < num_input_sequences; ext++) {
+            mapped_values[ext] = internal_values[external_to_internal.find(ext)->second];
         }
 
         return mapped_values;

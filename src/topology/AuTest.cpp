@@ -16,6 +16,7 @@ void AuTest::with_headroom(const unsigned int num_inputs) {
     this->error_values.resize(persite_loglh.size());
     this->p_values.resize(persite_loglh.size());
     this->bias_values.resize(persite_loglh.size());
+    this->converged.resize(persite_loglh.size());
 }
 
 void AuTest::replace_persite_loglh(const unsigned int start_index,
@@ -231,6 +232,9 @@ void AuTest::calculate_p_values(const unsigned int tree_count) {
 
         if (status == AU_MATH_ERROR) {
             LOG_WARN << "p-value for " << tree << ". tree is unstable." << std::endl;
+            converged[tree] = 1;
+        } else {
+            converged[tree] = 0;
         }
 
         LOG_DEBUG_TS << "p-value for " << tree << ". tree: " << p_values[tree] << std::endl;
@@ -457,6 +461,14 @@ const doubleVector &AuTest::get_bias_values() const {
     }
 
     return bias_values;
+}
+
+const uintVector &AuTest::get_converged_status() const {
+    if (!finished) {
+        throw std::runtime_error("AU test: please call calculate_p_values before calling get_bias_values");
+    }
+
+    return converged;
 }
 
 double AuTest::p_value(const unsigned int tree_num) const {

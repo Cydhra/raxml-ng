@@ -49,6 +49,7 @@ struct AuTestResult {
     double error;
     double bias;
     double bp_deviation;
+    bool converged;
 };
 
 class TunedBatch final {
@@ -222,6 +223,11 @@ public:
      * @param tree_id the index of the tree within the batch's trees
      */
     [[nodiscard]] double get_test_dev_value(unsigned int tree_id) const;
+
+    /**
+     * @return whether the tree's AU test p-value converged during the AU test
+     */
+    [[nodiscard]] bool p_value_converged(unsigned int tree_id) const;
 
     /**
      * Compute the output tree of the `index`-th tree of this batch.
