@@ -51,6 +51,8 @@ public:
         for (unsigned int group = 0; group < num_task_groups; ++group) {
             screening_au_tests.emplace_back(msa, reference_persite_loglh, batch_size, AU_DEFAULT_SCALES,
                                             SHALLOW_REPS, seed, total_threads / num_task_groups);
+            precision_au_tests.emplace_back(msa, reference_persite_loglh, batch_size, AU_DEFAULT_SCALES,
+                                            AU_DEFAULT_REPS, seed, total_threads / num_task_groups);
             au_initialized.emplace_back(false);
         }
 
@@ -74,11 +76,11 @@ public:
         adaptive_checkpoint_manager = std::make_shared<CheckpointManager>(*adaptive_options);
 
         fast_stop = std::make_shared<KHStoppingTest>(msa,
-                                                workers_per_group * num_task_groups,
-                                                total_threads,
-                                                true,
-                                                opts.random_seed,
-                                                opts.lh_epsilon);
+                                                     workers_per_group * num_task_groups,
+                                                     total_threads,
+                                                     true,
+                                                     opts.random_seed,
+                                                     opts.lh_epsilon);
 
         // unfortunately this method wants a tree. Please do not ask why it wants that, it doesn't deserve the tree.
         // But we have to comply, so we give it one of the reference trees since
@@ -172,6 +174,17 @@ public:
     }
 
     /**
+     * Get an AuTest instance exclusively for the caller batch.
+     *
+     * @param context the parallel context for the threads that require an au test instance
+     * @return An AuTest instance that is reserved for the caller TaskGroup. Call is_initialized() to find out whether
+     * the reference tree bootstrap values have been generated already.
+     */
+    RepeatableAuTestRunner &get_precision_au_test(const TaskGroup &context) {
+        return precision_au_tests.at(context.group_id());
+    }
+
+    /**
      * The batch leader of any batch may ask if the AU Test instance obtained by get_au_test
      * @param context the parallel context for the calling batch leader
      * @return true, if the AuTest instance returned for the calling thread has been initialized before.
@@ -210,7 +223,7 @@ public:
     }
 
     bool split_violates_reference(corax_split_t test_split, const unsigned int split_len,
-                                      const unsigned int tip_count) const {
+                                  const unsigned int tip_count) const {
         for (const auto ref_set: collapsed_split_sets) {
             for (size_t i = 0; i < ref_set->split_count; i++) {
                 if (!corax_utree_split_compatible(test_split, ref_set->splits[i], split_len, tip_count)) {
@@ -251,6 +264,12 @@ protected:
     /* ***********************
      * AU TEST
      * ***********************/
+
+    /**
+     * Shared AU test instances, one for each thread group. These are instances with high replicate count for added
+     * precision.
+     */
+    std::vector<RepeatableAuTestRunner> precision_au_tests;
 
     /**
      * Shared AU test instances, one for each thread group. These are initialized with drastically reduced replication
