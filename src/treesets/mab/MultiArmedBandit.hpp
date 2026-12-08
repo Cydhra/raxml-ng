@@ -242,12 +242,13 @@ private:
     std::unique_ptr<std::shared_mutex> selection_mutex = std::make_unique<std::shared_mutex>();
 
     bool update_best_bandit(std::lock_guard<std::shared_mutex> &) {
+        auto rank = [](const Bandit<Heuristic> &a) {
+            auto first_order = !a.participating ? 0 : a.num_samples() == 0 ? 1 : 2;
+            return std::make_pair(first_order, a.get_throughput_mean());
+        };
         auto new_best = std::max_element(this->bandits.begin(), this->bandits.end(),
-                                         [](const Bandit<Heuristic> &a, const Bandit<Heuristic> &b) {
-                                             return !a.participating
-                                                    || (a.num_samples() == 0 && b.participating)
-                                                    || (b.participating && b.get_throughput_mean() > a.
-                                                        get_throughput_mean());
+                                         [&rank](const Bandit<Heuristic> &a, const Bandit<Heuristic> &b) {
+                                             return rank(a) < rank(b);
                                          });
 
         auto index = static_cast<size_t>(std::distance(this->bandits.begin(), new_best));
