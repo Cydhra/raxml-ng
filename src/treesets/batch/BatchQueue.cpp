@@ -114,3 +114,7 @@ void BatchQueue::finish_batch(TunedBatch &batch) {
     this->unfinished_plausible_trees = recount_unfinished_trees(this->batches, this->unfinished);
     this->in_flight.erase(batch.get_name());
 }
+
+std::vector<Tree> const& BatchQueue::plausible_trees() const {
+    return this->finalized_plausible_trees;
+}

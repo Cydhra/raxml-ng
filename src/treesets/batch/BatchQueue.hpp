@@ -53,6 +53,8 @@ public:
      */
     void finish_batch(TunedBatch &batch);
 
+    std::vector<Tree> const& plausible_trees() const;
+
     /**
      * @return the number of plausible trees found so far
      */

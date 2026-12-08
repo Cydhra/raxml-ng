@@ -256,10 +256,8 @@ std::vector<Tree> TreesetOptimizer::get_all_trees() const {
 std::vector<Tree> TreesetOptimizer::get_plausible_trees() const {
     auto plausible_set = std::vector<Tree>();
 
-    for (auto &batch: batch_queue.view_batches()) {
-        if (batch.has_trees()) {
-            batch.get_plausible_trees(plausible_set);
-        }
+    for (auto &tree: batch_queue.plausible_trees()) {
+        plausible_set.push_back(tree);
     }
 
     // make sure the tip mapping is correct
