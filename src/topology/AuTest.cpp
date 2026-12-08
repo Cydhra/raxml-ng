@@ -15,6 +15,7 @@ void AuTest::with_headroom(const unsigned int num_inputs) {
     this->num_trees = persite_loglh.size();
     this->error_values.resize(persite_loglh.size());
     this->p_values.resize(persite_loglh.size());
+    this->bias_values.resize(persite_loglh.size());
 }
 
 void AuTest::replace_persite_loglh(const unsigned int start_index,
@@ -225,7 +226,8 @@ void AuTest::calculate_p_values(const unsigned int tree_count) {
                                             &d,
                                             &c,
                                             &p_values[tree],
-                                            &error_values[tree]);
+                                            &error_values[tree],
+                                            &bias_values[tree]);
 
         if (status == AU_MATH_ERROR) {
             LOG_WARN << "p-value for " << tree << ". tree is unstable." << std::endl;
@@ -449,12 +451,20 @@ const doubleVector &AuTest::get_error_values() const {
     return error_values;
 }
 
-double AuTest::p_value(unsigned int tree_num) const {
+const doubleVector & AuTest::get_bias_values() const {
+    if (!finished) {
+        throw std::runtime_error("AU test: please call calculate_p_values before calling get_bias_values");
+    }
+
+    return bias_values;
+}
+
+double AuTest::p_value(const unsigned int tree_num) const {
     assert(tree_num < num_trees);
     return get_p_values().at(tree_num);
 }
 
-double AuTest::loglh(unsigned int tree_num) const {
+double AuTest::loglh(const unsigned int tree_num) const {
     assert(tree_num < num_trees);
     double tree_loglh = 0;
     for (unsigned int part_id = 0; part_id < msa->part_count(); part_id++) {

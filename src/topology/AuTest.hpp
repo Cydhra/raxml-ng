@@ -42,6 +42,7 @@ public:
                                       persite_loglh(std::move(loglh_matrices)),
                                       p_values(persite_loglh.size()),
                                       error_values(persite_loglh.size()),
+                                      bias_values(persite_loglh.size()),
                                       finished(false),
                                       scales(std::move(scales)),
                                       num_replicates(std::move(num_replicates)),
@@ -217,6 +218,13 @@ public:
     [[nodiscard]] const doubleVector &get_error_values() const;
 
     /**
+     * Get the BP value biases that were selected during the AU test.
+     *
+     * @return A vector of error values, in the order of the rows of the persite log-likelihood matrix
+     */
+    [[nodiscard]] const doubleVector &get_bias_values() const;
+
+    /**
      * @return p-value for the tree `tree_num`
      */
     [[nodiscard]] double p_value(unsigned int tree_num) const;
@@ -295,6 +303,15 @@ private:
     doubleVector error_values;
 
     /**
+     * The finished AU standard BP-bias values, which give the bias of the incorporated BP value, i.e. by how much the
+     * BP-value has been increased (or decreased) to find a biased null-hypothesis. If the value is negative, the
+     * null-hypothesis was made stronger and the p-value is reliable. If the value is positive, the null hypothesis was
+     * shifted toward the less strict question "is the tree worse by at most [bias] log-likelihood points".
+     * If the bias is large, the AU test should not be trusted and a user may repeat it with higher replicate counts.
+     */
+    doubleVector bias_values;
+
+    /**
      * True if calculate_p_values has been called and the test statistics have not been changed since then
      */
     bool finished;
@@ -336,9 +353,9 @@ public:
 
     AuTestRunner(AuTestRunner &&other) noexcept = default;
 
-    AuTestRunner & operator=(const AuTestRunner &other) = delete;
+    AuTestRunner &operator=(const AuTestRunner &other) = delete;
 
-    AuTestRunner & operator=(AuTestRunner &&other) noexcept = default;
+    AuTestRunner &operator=(AuTestRunner &&other) noexcept = default;
 
     /**
      * Run the AU test.
@@ -383,7 +400,7 @@ public:
         return test_instance->is_plausible(external_to_internal.find(index)->second);
     }
 
-    [[nodiscard]] double loglh(unsigned int index) const {
+    [[nodiscard]] double loglh(const unsigned int index) const {
         return test_instance->loglh(external_to_internal.find(index)->second);
     }
 
@@ -397,7 +414,7 @@ protected:
      * The copy is not deep. We use this to keep track of the vectors participating in the test without
      * changing the size of the allocation inside the AuTest.
      */
-    std::vector<std::vector<const double *>> filtered_persite_vectors;
+    std::vector<std::vector<const double *> > filtered_persite_vectors;
 
     /**
      * Static AuTest instance. It contains deduplicated sequences and does not know about filtering, or changing the
@@ -449,7 +466,6 @@ public:
                         const unsigned int num_replicates,
                         const unsigned int seed,
                         const unsigned int participating_threads) : AuTestRunner(participating_threads) {
-
         append_persite_lnl_vectors(persite_loglh);
         test_instance = std::make_unique<AuTest>(msa, filtered_persite_vectors, num_replicates, seed);
         test_instance->allocate_test_statistics(true, false);
@@ -480,9 +496,9 @@ public:
 
     RepeatableAuTestRunner(RepeatableAuTestRunner &&other) noexcept = default;
 
-    RepeatableAuTestRunner & operator=(const RepeatableAuTestRunner &other) = delete;
+    RepeatableAuTestRunner &operator=(const RepeatableAuTestRunner &other) = delete;
 
-    RepeatableAuTestRunner & operator=(RepeatableAuTestRunner &&other) noexcept = default;
+    RepeatableAuTestRunner &operator=(RepeatableAuTestRunner &&other) noexcept = default;
 
     /**
      * Run the AU test.
@@ -501,7 +517,8 @@ public:
      * @param start_index the index where to start replacing vectors. Usually this should be the first index that is not in the reference set, but it doesn't have to be
      * @param new_vectors new vectors to append to the test. The new total number of vectors in the test must be equal or lower than the previous number
      */
-    virtual void replace_test_vectors(unsigned int start_index, const std::vector<std::vector<doubleVector>> &new_vectors);
+    virtual void replace_test_vectors(unsigned int start_index,
+                                      const std::vector<std::vector<doubleVector> > &new_vectors);
 
 protected:
     std::vector<uint8_t> bootstrapped;
