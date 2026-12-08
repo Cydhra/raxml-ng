@@ -1,6 +1,7 @@
 #ifndef RAXML_BATCHQUEUE_HPP_
 #define RAXML_BATCHQUEUE_HPP_
 
+#include "RetestBatch.hpp"
 #include "TunedBatch.hpp"
 #include "SharedBatchResources.hpp"
 
@@ -48,11 +49,23 @@ public:
     TunedBatch &select_next_batch(const MetaParameters &current_parameters, unsigned int num_workers,
                                   unsigned int num_threads);
 
+
+    std::optional<RetestBatch> select_next_retest();
+
     /**
      * Return a batch to the queue after inference is completed.
      */
     void finish_batch(TunedBatch &batch);
 
+    /**
+     * Finish a re-test batch and either move the trees to the plausible list or reject them
+     */
+    void finish_retest(const RetestBatch& batch);
+
+    /**
+     * Collect and get all plausible trees that have been inferred in the batch queue.
+     * This also collects trees from unfinished batches.
+     */
     std::vector<Tree> const& plausible_trees() const;
 
     /**
@@ -124,7 +137,7 @@ protected:
 
     typedef struct UncertainTree {
         Tree info;
-        std::vector<doubleVector> per_site_lnl;
+        std::vector<doubleVector> persite_lnl;
     } UncertainTree_t;
 
     /**

@@ -21,7 +21,8 @@ void TreesetOptimizer::initialize_bandits(const double maximum_success) {
                                      ? Optimizer::adaptive_radius(pythia_score)
                                      : DEFAULT_ADAPTIVE_RADIUS;
     const auto small_radius = static_cast<unsigned int>(std::max(static_cast<signed int>(adaptive_radius) - 5, 5));
-    const auto very_small_radius = static_cast<unsigned int>(std::max(static_cast<signed int>(adaptive_radius) - 10, 5));
+    const auto very_small_radius = static_cast<unsigned int>(
+        std::max(static_cast<signed int>(adaptive_radius) - 10, 5));
 
 
     auto nni_mab = std::make_shared<MultiArmedBandit<MetaParameters> >();
@@ -153,6 +154,20 @@ bool TreesetOptimizer::run_batch(TunedBatch &batch, const TaskGroup &context, co
 }
 
 BatchTask TreesetOptimizer::next_work_unit() {
+    // check if we can run an AU-test
+    if (auto retest = this->batch_queue.select_next_retest()) {
+        auto retest_batch = std::make_shared<RetestBatch>(std::move(*retest));
+
+        BatchTask runner = [this, retest_batch](const TaskGroup &context, const unsigned int worker_id,
+                                     const unsigned int thread_id) {
+            retest_batch->run_test(context, worker_id, thread_id);
+            this->batch_queue.finish_retest(*retest_batch);
+        };
+
+        return runner;
+    }
+
+    // otherwise select a batch from the MAB
     const auto &parameters = this->mab.select_next_bandit();
     auto &current_batch = this->batch_queue.select_next_batch(parameters, pool.workers_per_task(),
                                                               pool.threads_per_task());
