@@ -63,5 +63,5 @@ size_t ConstTreeRange::size() const {
 }
 
 Tree const &ConstTreeRange::operator[](const size_t index) const {
-    return *(this->source.begin() + static_cast<long>(index));
+    return *(this->source.begin() + static_cast<long>(this->start_index) + static_cast<long>(index));
 }
