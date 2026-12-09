@@ -103,7 +103,7 @@ static int identify_clades(corax_unode_t *node, void *data) {
         node->data = nullptr;
 
         // check if exactly two children are set, and if so, try combining them into one clade to get independent of the root.
-        // If all three children are valid clades, we forgo restricting the tree further. This should never happen, though, because
+        // If all three children are valid clades, we forgo combining. This should never happen, though, because
         // if the entire tree is unresolvable, earlier bandits should already be sufficient.
         if ((right != nullptr ? 1 : 0) + (left != nullptr ? 1 : 0) + (back != nullptr ? 1 : 0) == 2) {
             corax_unode_t *first_node = nullptr;
