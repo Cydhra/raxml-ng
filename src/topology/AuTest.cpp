@@ -415,9 +415,16 @@ void RepeatableAuTestRunner::run_test(const unsigned thread_id) {
 void RepeatableAuTestRunner::replace_test_vectors(const unsigned int start_index,
                                                   const std::vector<std::vector<doubleVector> > &new_vectors) {
     assert(start_index <= num_input_sequences);
-    const auto internal_index = start_index == num_input_sequences
-                                    ? filtered_persite_vectors.size()
-                                    : external_to_internal.find(start_index)->second;
+
+    // count how many vectors come before external start_index. We cannot look up start_index in the mapping, since
+    // the entry at that position could be a duplicate in the reference set
+    unsigned int internal_index = 0;
+    for (unsigned int i = 0; i < start_index; i++) {
+        if (external_to_internal.find(i)->second > internal_index) {
+            internal_index = external_to_internal.find(i)->second;
+        }
+    }
+    internal_index += 1;
 
     // throw out old reference set
     filtered_persite_vectors.resize(internal_index);
