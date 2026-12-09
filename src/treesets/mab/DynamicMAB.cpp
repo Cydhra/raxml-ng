@@ -65,15 +65,17 @@ void DynamicMAB::register_new_successor(const unsigned int level, const std::str
 }
 
 MetaParameters &DynamicMAB::select_next_bandit() {
-    this->modification_lock->lock_shared();
+    std::shared_lock<std::shared_mutex> shared_lock(*this->modification_lock);
     const auto &mab = this->hierarchical_mab.select_next_bandit();
     const auto &current_bandit = mab.get_parameters().get()->select_next_bandit();
-    this->modification_lock->unlock_shared();
+    shared_lock.unlock();
+
     return current_bandit.get_parameters();
 }
 
 void DynamicMAB::take_measurement(const TunedBatch &batch) {
-    modification_lock->lock_shared(); // read access to mappings, no write access to dynamic bandit required
+    // read access to mappings, no write access to dynamic bandit required
+    std::shared_lock<std::shared_mutex> shared_lock(*this->modification_lock);
 
     auto &parameters = batch.get_parameters();
 
@@ -90,7 +92,7 @@ void DynamicMAB::take_measurement(const TunedBatch &batch) {
     // However, since check_update acquires the lock before checking the new measurements, all staged calls to
     // check_update() see a valid state of the bandits, the first call would perform all updates, and later calls would
     // determine no more updates are required.
-    modification_lock->unlock_shared();
+    shared_lock.unlock();
 
     check_update();
 }
