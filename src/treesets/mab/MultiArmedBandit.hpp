@@ -88,7 +88,8 @@ public:
      * @return A reference to the bandit that should be used according to the selection rule.
      */
     Bandit<Heuristic> &select_next_bandit() {
-        std::shared_lock<std::shared_mutex> shared_lock(*this->selection_mutex);
+        // this method advances the cursor and can exclude bandits
+        std::lock_guard<std::shared_mutex> exclusive_lock(*this->selection_mutex);
 
         // shortcut if we forced the selection of only one bandit, to keep the logs clean
         if (this->bandits.size() == 1) {
@@ -122,7 +123,6 @@ public:
 
                 // check if the selected bandit is so bad that we can just delete it from the round-robin
                 // because this requires both trees to have been selected thrice, this likely only ever excludes parsimony
-                // TODO the exclusion mechanism should be encapsulated a bit better
                 if (selected_bandit.is_hopeless(best_bandit, iterations_completed)) {
                     LOG_INFO_TS << "Excluding bandit " << selected_bandit.get_name() <<
                             " from algorithm because it is much worse than the others." << std::endl;
