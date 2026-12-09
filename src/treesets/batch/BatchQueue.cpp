@@ -57,17 +57,19 @@ void BatchQueue::finalize_batch(TunedBatch &batch, const std::lock_guard<std::mu
             " plausible trees." << std::endl;
     this->unfinished.erase(batch.get_name());
 
-    for (unsigned int i = 0; i < batch.get_batch_size(); i++) {
-        const auto p_value = batch.get_p_value(i);
-        if (is_plausible(p_value, resources->get_plausibility_threshold())) {
-            if (is_certain(p_value, batch.get_err_value(i), batch.get_bias_value(i), batch.get_test_dev_value(i),
-                           batch.p_value_converged(i), resources->get_plausibility_threshold())) {
-                finalized_plausible_trees.push_back(batch.get_tree(i));
-            } else {
-                finalized_uncertain_trees.push_back(UncertainTree_t{
-                    batch.get_tree(i),
-                    batch.get_per_site_lnl(i),
-                });
+    if (batch.has_finished_trees()) {
+        for (unsigned int i = 0; i < batch.get_batch_size(); i++) {
+            const auto p_value = batch.get_p_value(i);
+            if (is_plausible(p_value, resources->get_plausibility_threshold())) {
+                if (is_certain(p_value, batch.get_err_value(i), batch.get_bias_value(i), batch.get_test_dev_value(i),
+                               batch.p_value_converged(i), resources->get_plausibility_threshold())) {
+                    finalized_plausible_trees.push_back(batch.get_tree(i));
+                               } else {
+                                   finalized_uncertain_trees.push_back(UncertainTree_t{
+                                       batch.get_tree(i),
+                                       batch.get_per_site_lnl(i),
+                                   });
+                               }
             }
         }
     }
@@ -141,7 +143,7 @@ static std::pair<unsigned int, unsigned int> recount_unfinished_trees(const std:
     // plausible trees from unfinished batches.
     unsigned int unfinished_plausible = 0, unfinished_uncertain = 0;
     for (auto &batch_ref: batches) {
-        if (unfinished.find(batch_ref.get_name()) != unfinished.cend()) {
+        if (unfinished.find(batch_ref.get_name()) != unfinished.cend() && batch_ref.has_finished_trees()) {
             for (unsigned int i = 0; i < batch_ref.get_batch_size(); i++) {
                 const auto p_value = batch_ref.get_p_value(i);
                 if (is_plausible(p_value, plausibility_threshold)) {
