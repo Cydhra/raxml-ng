@@ -202,12 +202,8 @@ public:
 
         this->bandits[bandit_id].participating = false;
 
-        if (this->best_known_bandit == bandit_id) {
-            // find new next best bandit
-            return update_best_bandit(exclusive_lock);
-        }
-
-        return true;
+        // make sure we update the best bandit or return false if no more bandit exists
+        return update_best_bandit(exclusive_lock);
     }
 
 private:
