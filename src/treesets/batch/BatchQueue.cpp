@@ -182,7 +182,6 @@ void BatchQueue::finish_retest(const RetestBatch &batch) {
     unsigned int plausible = 0;
     for (unsigned int i = 0; i < batch.get_batch_size(); i++) {
         const auto p_value = batch.get_p_value(i);
-        // TODO replace with opts.significance_level
         if (is_plausible(p_value, resources->get_plausibility_threshold())) {
             finalized_plausible_trees.push_back(batch.get_tree(i));
             plausible += 1;

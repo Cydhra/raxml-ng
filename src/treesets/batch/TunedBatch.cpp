@@ -158,7 +158,7 @@ void TunedBatch::perform_plausibility_check(
         for (const auto last = test_p_values.begin() +
                                static_cast<long>(resources->get_reference_persite_loglh().size()); next_pval != last;
              ++next_pval) {
-            if (*next_pval > SIGNIFICANCE_LEVEL) {
+            if (*next_pval > resources->get_plausibility_threshold()) {
                 reference_p_count += 1;
             }
         }
@@ -187,7 +187,7 @@ void TunedBatch::perform_plausibility_check(
                 converged_status[tree_index] == 0
             });
 
-            if (*next_pval > SIGNIFICANCE_LEVEL) {
+            if (*next_pval > resources->get_plausibility_threshold()) {
                 this->plausible_tree_count += 1;
             }
         }
