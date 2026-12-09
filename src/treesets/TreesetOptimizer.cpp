@@ -144,7 +144,7 @@ bool TreesetOptimizer::run_batch(TunedBatch &batch, const TaskGroup &context, co
         // inform the batch queue that the batch has been inferred
         this->batch_queue.finish_batch(batch);
 
-        if (this->batch_queue.num_plausible_trees() > this->target_tree_count || this->batch_queue.view_batches().size()
+        if (this->batch_queue.num_plausible_trees() >= this->target_tree_count || this->batch_queue.view_batches().size()
             >= 250) {
             pool.shutdown();
         }
