@@ -197,26 +197,24 @@ std::vector<Tree> const &BatchQueue::plausible_trees() {
     for (auto &batch: batches) {
         if (unfinished.find(batch.get_name()) != unfinished.end() && in_flight.find(batch.get_name()) == in_flight.
             end()) {
-            if (in_flight.find(batch.get_name()) == in_flight.end()) {
-                for (unsigned int i = 0; i < batch.get_batch_size(); i++) {
-                    const auto p_value = batch.get_p_value(i);
-                    if (is_plausible(p_value, resources->get_plausibility_threshold())) {
-                        if (is_certain(p_value, batch.get_err_value(i), batch.get_bias_value(i),
-                                       batch.get_test_dev_value(i), batch.p_value_converged(i),
-                                       resources->get_plausibility_threshold())) {
-                            this->finalized_plausible_trees.emplace_back(batch.get_tree(i));
-                                       } else {
-                                           this->finalized_uncertain_trees.emplace_back(UncertainTree_t{
-                                               batch.get_tree(i),
-                                               batch.get_per_site_lnl(i)
-                                           });
-                                       }
+            for (unsigned int i = 0; i < batch.get_batch_size(); i++) {
+                const auto p_value = batch.get_p_value(i);
+                if (is_plausible(p_value, resources->get_plausibility_threshold())) {
+                    if (is_certain(p_value, batch.get_err_value(i), batch.get_bias_value(i),
+                                   batch.get_test_dev_value(i), batch.p_value_converged(i),
+                                   resources->get_plausibility_threshold())) {
+                        this->finalized_plausible_trees.emplace_back(batch.get_tree(i));
+                    } else {
+                        this->finalized_uncertain_trees.emplace_back(UncertainTree_t{
+                            batch.get_tree(i),
+                            batch.get_per_site_lnl(i)
+                        });
                     }
                 }
-
-                unfinished.erase(batch.get_name());
-                batch.finalize();
             }
+
+            unfinished.erase(batch.get_name());
+            batch.finalize();
         }
     }
 
