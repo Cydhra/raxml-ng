@@ -100,12 +100,14 @@ void ResampleSource::generate(const RaxmlInstance &instance, const SmartBarrier 
     barrier.enter();
 
     // infer trees in parallel
-    local_lists[worker_id] = generate_candidates(instance, donors, donor_splits, assignment.size(), assignment.front(), seed);
+    if (!assignment.empty()) {
+        local_lists[worker_id] = generate_candidates(instance, donors, donor_splits, assignment.size(), assignment.front(), seed);
 
-    const auto end = std::chrono::steady_clock::now();
-    const unsigned int elapsed = static_cast<unsigned int>(std::chrono::duration_cast<
-        std::chrono::milliseconds>(end - begin).count());
-    cumulative_wall_time->fetch_add(elapsed);
+        const auto end = std::chrono::steady_clock::now();
+        const unsigned int elapsed = static_cast<unsigned int>(std::chrono::duration_cast<
+            std::chrono::milliseconds>(end - begin).count());
+        cumulative_wall_time->fetch_add(elapsed);
+    }
 
     barrier.enter();
 
