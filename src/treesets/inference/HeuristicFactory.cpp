@@ -152,8 +152,8 @@ std::unique_ptr<InferenceHeuristic> HeuristicFactory::extend_heuristic(const Met
         assert(accept_anything || !old_parameters.do_first_model || new_parameters.do_first_model);
         assert(accept_anything || !old_parameters.do_final_model || new_parameters.do_final_model);
 
-        // we cannot undo a previously inferred model
-        delta.do_first_model = old_parameters.do_first_model != new_parameters.do_first_model;
+        // we reset the model, so the first model opt needs to be redone
+        delta.do_first_model = new_parameters.do_first_model;
 
         // we have to re-do final model if the new parameters want one
         delta.do_final_model = new_parameters.do_final_model;
