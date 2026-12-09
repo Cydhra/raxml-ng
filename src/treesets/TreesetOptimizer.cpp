@@ -258,7 +258,7 @@ std::vector<Tree> TreesetOptimizer::get_all_trees() const {
     auto full_set = std::vector<Tree>();
 
     for (auto &batch: batch_queue.view_batches()) {
-        if (batch.has_trees()) {
+        if (batch.has_finished_trees()) {
             for (unsigned int tree_id = 0; tree_id < batch.get_batch_size(); ++tree_id) {
                 auto tree = batch.get_tree(tree_id);
                 tree.reset_tip_ids(shared_batch_resources->get_msa().taxon_id_map());

@@ -196,7 +196,7 @@ std::vector<Tree> const &BatchQueue::plausible_trees() {
 
     for (auto &batch: batches) {
         if (unfinished.find(batch.get_name()) != unfinished.end() && in_flight.find(batch.get_name()) == in_flight.
-            end()) {
+            end() && batch.has_finished_trees()) {
             for (unsigned int i = 0; i < batch.get_batch_size(); i++) {
                 const auto p_value = batch.get_p_value(i);
                 if (is_plausible(p_value, resources->get_plausibility_threshold())) {

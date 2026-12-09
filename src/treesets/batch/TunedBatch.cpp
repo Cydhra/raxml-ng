@@ -329,9 +329,9 @@ void TunedBatch::finalize() {
     this->batch_persite_logh.clear();
 }
 
-bool TunedBatch::has_trees() const {
+bool TunedBatch::has_finished_trees() const {
     auto guard = std::lock_guard(*this->topology_access);
-    return !this->tree_topologies.empty();
+    return this->au_test_results.size() == batch_size;
 }
 
 unsigned int TunedBatch::elapsed_wall_time() const {
