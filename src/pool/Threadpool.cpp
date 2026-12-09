@@ -23,23 +23,26 @@ void ThreadPool::thread_main() {
 
     const auto group_worker_id = context.get_group_worker_id(worker_id);
 
-    while (this->running) {
+    while (context.is_running()) {
         // obtain new task for this thread
         if (context.is_group_leader(worker_id, local_thread_id)) {
             auto task = this->task_generator();
             context.assign_task(std::move(task));
-            context.enter_barrier();
-        } else {
-            context.enter_barrier();
         }
+        context.enter_barrier();
 
         // solve task
         const auto &task = context.get_task();
         task(context, group_worker_id, local_thread_id);
 
+        if (context.is_group_leader(worker_id, local_thread_id)) {
+            if (!this->running) {
+                context.cancel();
+            }
+        }
+
         // wait at a barrier to make sure the task isn't shutting down the threadpool while some workers are already
         // in the next loop iteration.
-        // TODO this still breaks if another thread cancels the pool while some workers are still in this barrier and others already left
         context.enter_barrier();
     }
 }

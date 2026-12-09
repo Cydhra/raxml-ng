@@ -100,6 +100,20 @@ public:
     }
 
     /**
+     * End this thread group
+     */
+    void cancel() {
+        this->running = false;
+    }
+
+    /**
+     * Whether the context should accept more work
+     */
+    [[nodiscard]] bool is_running() const {
+        return this->running;
+    }
+
+    /**
      * @return the rank-local group id of this TaskGroup
      */
     [[nodiscard]] unsigned int group_id() const {
@@ -131,6 +145,11 @@ protected:
      * Reference to the current task, which will be made available to all threads in the group.
      */
     std::shared_ptr<BatchTask> current_task;
+
+    /**
+     * Whether the group should continue to accept work from a threadpool.
+     */
+    bool running = true;
 };
 
 /**
