@@ -15,22 +15,15 @@ void RetestBatch::run_test(const TaskGroup &context, const unsigned int worker_i
     if (context.is_group_leader(worker_id, thread_id)) {
         auto au_p_values = au_test.get_p_values();
         auto p_values_iter = au_p_values.begin() + reference_tree_count;
-        auto au_err_values = au_test.get_error_values();
-        auto err_values_iter = au_err_values.begin() + reference_tree_count;
 
         for (unsigned int i = 0; i < trees.size(); i++) {
             p_values[i] = *p_values_iter++;
-            error_values[i] = *err_values_iter++;
         }
     }
 }
 
 double RetestBatch::get_p_value(const unsigned int tree_index) const {
     return this->p_values[tree_index];
-}
-
-double RetestBatch::get_err_value(const unsigned int tree_index) const {
-    return this->error_values[tree_index];
 }
 
 const Tree &RetestBatch::get_tree(const unsigned int tree_index) const {

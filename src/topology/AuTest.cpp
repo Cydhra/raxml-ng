@@ -296,6 +296,14 @@ void AuTestRunner::run_test(const unsigned int thread_id) {
         throw RaxmlException("The AuTest instance has not been initialized");
     }
 
+    if (this->filtered_persite_vectors.size() == 1) {
+        if (thread_id == 0) {
+            all_trees_equal_results();
+        }
+
+        return;
+    }
+
     const auto assignment = get_thread_assignment(thread_id);
 
     if (!assignment.empty()) {
@@ -316,7 +324,47 @@ void AuTestRunner::run_test(const unsigned int thread_id) {
     if (thread_id == 0) {
         this->test_instance->free_maximum();
         this->test_instance->calculate_p_values(filtered_persite_vectors.size());
+        this->map_results();
     }
+}
+
+void AuTestRunner::map_results() {
+    this->results.clear();
+    auto &error_values = test_instance->get_error_values();
+    auto &bias_values = test_instance->get_bias_values();
+    auto &converged_values = test_instance->get_converged_status();
+
+    for (size_t tree = 0; tree < num_input_sequences; tree++) {
+        results.emplace_back(AuTestResult{
+            test_instance->p_value(external_to_internal.find(tree)->second),
+            error_values.at(external_to_internal.find(tree)->second),
+            bias_values.at(external_to_internal.find(tree)->second),
+            test_instance->test_statistic_deviation(external_to_internal.find(tree)->second),
+            converged_values.at(external_to_internal.find(tree)->second) == 0
+        });
+    }
+}
+
+void AuTestRunner::all_trees_equal_results() {
+    LOG_WARN <<
+            "Warning: All trees in the AU test are numerically indistinguishable. "
+            "The AU test cannot be run on these trees because all bootstrap replicates would be the same for all trees. "
+            "Assigning virtual p-value of 1.0 to all trees."
+            << std::endl;
+
+    results.clear();
+
+    for (size_t tree = 0; tree < num_input_sequences; tree++) {
+        results.emplace_back(AuTestResult{
+            1.0,
+            0.0,
+            0.0,
+            NAN,
+            true,
+        });
+    }
+
+    bypassed = true;
 }
 
 bool AuTestRunner::persite_lnl_equal(const std::vector<doubleVector> &vector,
@@ -373,6 +421,14 @@ std::vector<size_t> AuTestRunner::get_thread_assignment(const unsigned int threa
 void RepeatableAuTestRunner::run_test(const unsigned thread_id) {
     barrier.enter();
 
+    if (this->filtered_persite_vectors.size() == 1) {
+        if (thread_id == 0) {
+            all_trees_equal_results();
+        }
+
+        return;
+    }
+
     IDVector work;
     for (size_t i = 0; i < bootstrapped.size(); i++) {
         if (bootstrapped[i] == 0) {
@@ -409,6 +465,7 @@ void RepeatableAuTestRunner::run_test(const unsigned thread_id) {
     if (thread_id == 0) {
         this->test_instance->free_maximum();
         this->test_instance->calculate_p_values(filtered_persite_vectors.size());
+        this->map_results();
     }
 }
 
@@ -532,5 +589,5 @@ double AuTest::loglh(const unsigned int tree_num) const {
 }
 
 bool AuTest::is_plausible(const unsigned int tree_num) const {
-    return p_value(tree_num) > pvalue_cutoff;
+    return p_value(tree_num) >= pvalue_cutoff;
 }

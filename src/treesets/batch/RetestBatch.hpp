@@ -21,8 +21,7 @@ public:
         trees(std::move(trees)),
         persite_lnl(std::move(persite_lnl)),
         reference_tree_count(this->resources->get_reference_persite_loglh().size()),
-        p_values(this->trees.size()),
-        error_values(this->trees.size()) {
+        p_values(this->trees.size()) {
     }
 
     /**
@@ -45,11 +44,6 @@ public:
      * Get the tree's p-value.
      */
     [[nodiscard]] double get_p_value(unsigned int tree_index) const;
-
-    /**
-     * Get the tree's p-values' standard error from the AU model fit
-     */
-    [[nodiscard]] double get_err_value(unsigned int tree_index) const;
 
     /**
      * Get the tree from the batch
@@ -82,11 +76,6 @@ protected:
      * Vector for the final p-values
      */
     doubleVector p_values;
-
-    /**
-     * Vector for the final error values
-     */
-    doubleVector error_values;
 };
 
 

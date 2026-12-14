@@ -34,17 +34,6 @@ protected:
     mutable std::string _message;
 };
 
-/**
- * Results from the last performed AU Test for one tree.
- */
-struct AuTestResult {
-    double p_value;
-    double error;
-    double bias;
-    double bp_deviation;
-    bool converged;
-};
-
 class TunedBatch final {
 public:
     TunedBatch(std::string name,

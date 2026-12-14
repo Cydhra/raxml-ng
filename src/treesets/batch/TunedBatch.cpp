@@ -148,17 +148,13 @@ void TunedBatch::perform_plausibility_check(
         this->plausible_tree_count = 0;
         this->au_test_results.clear();
 
-        auto test_p_values = au_test.get_p_values();
-        auto test_error_values = au_test.get_error_values();
-
-        auto next_pval = test_p_values.begin();
+        const auto &result = au_test.get_results();
+        size_t tree_id = 0;
         auto reference_p_count = 0;
 
         // count how many reference trees are plausible
-        for (const auto last = test_p_values.begin() +
-                               static_cast<long>(resources->get_reference_persite_loglh().size()); next_pval != last;
-             ++next_pval) {
-            if (*next_pval > resources->get_plausibility_threshold()) {
+        for (; tree_id < resources->get_reference_persite_loglh().size(); tree_id++) {
+            if (result[tree_id].p_value >= resources->get_plausibility_threshold()) {
                 reference_p_count += 1;
             }
         }
@@ -170,24 +166,10 @@ void TunedBatch::perform_plausibility_check(
         }
 
         // count how many inferred trees are plausible
-        unsigned int tree = 0;
-        const auto error_values = au_test.get_error_values();
-        const auto bias_values = au_test.get_bias_values();
-        const auto test_dev_values = au_test.get_test_dev_values();
-        const auto converged_status = au_test.get_converged();
+        for (; tree_id < result.size(); tree_id++) {
+            this->au_test_results.emplace_back(result[tree_id]);
 
-        for (const auto last = test_p_values.end(); next_pval != last; ++next_pval) {
-            const auto tree_index = resources->get_reference_persite_loglh().size() + tree++;
-
-            this->au_test_results.emplace_back(AuTestResult{
-                *next_pval,
-                error_values[tree_index],
-                bias_values[tree_index],
-                test_dev_values[tree_index],
-                converged_status[tree_index] == 0
-            });
-
-            if (*next_pval > resources->get_plausibility_threshold()) {
+            if (result[tree_id].p_value >= resources->get_plausibility_threshold()) {
                 this->plausible_tree_count += 1;
             }
         }
