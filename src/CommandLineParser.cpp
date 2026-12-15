@@ -113,16 +113,14 @@ static struct option long_options[] =
   {"gamma-mode",         required_argument, nullptr, 0 },  /*  79 */
 
   {"autest",             optional_argument, nullptr, 0 },  /*  80 */
-  {"au-reps",            required_argument, nullptr, 0 },  /*  91 */
+  {"au-reps",            required_argument, nullptr, 0 },  /*  81 */
   {"au-cutoff",          required_argument, nullptr, 0 },  /*  82 */
   {"treeset",            no_argument,       nullptr, 0 },  /*  83 */
  // TODO these three arguments are placeholders since we have no autotuning yet
   {"ts-groups",            required_argument,nullptr, 0 }, /* 84 */
-  {"ts-threads",           required_argument,nullptr, 0 }, /* 85 */
-  {"ts-workers",           required_argument,nullptr, 0 }, /* 86 */
-  {"bandit",               required_argument,nullptr, 0 }, /* 87 */
-  {"reference-trees",      required_argument,nullptr, 0 }, /* 88 */
-  {"gate-margin",          required_argument,nullptr, 0 }, /* 89 */
+  {"bandit",               required_argument,nullptr, 0 }, /* 85 */
+  {"reference-trees",      required_argument,nullptr, 0 }, /* 86 */
+  {"gate-margin",          required_argument,nullptr, 0 }, /* 87 */
 
   { 0, 0, 0, 0 }
 };
@@ -1743,26 +1741,12 @@ void CommandLineParser::parse_options(int argc, char** argv, Options &opts)
           opts.treeset_groups = 2;
         }
 
-        if (opts.treeset_threads == 0) {
-          opts.treeset_threads = 8;
-        }
-
-        if (opts.treeset_workers == 0) {
-          opts.treeset_workers = 4;
-        }
-
         num_commands++;
         break;
       case 84: /* ts-groups */
         sscanf(optarg, "%d", &opts.treeset_groups);
         break;
-      case 85: /* ts-threads */
-        sscanf(optarg, "%d", &opts.treeset_threads);
-        break;
-      case 86: /* ts-workers */
-        sscanf(optarg, "%d", &opts.treeset_workers);
-        break;
-      case 87: /* bandit policy */
+      case 85: /* bandit policy */
         if (strcasecmp(optarg, "normal") == 0) {
           opts.bandit_policy = BanditPolicy::normal;
         } else if (strcasecmp(optarg, "ratio") == 0) {
@@ -1773,11 +1757,11 @@ void CommandLineParser::parse_options(int argc, char** argv, Options &opts)
           throw InvalidOptionValueException("Unknown bandit policy: " + string(optarg) + ". Select one of normal, ratio, or greedy.");
         }
         break;
-      case 88: /* reference trees (for treeset) */
+      case 86: /* reference trees (for treeset) */
         optarg_tree = optarg;
         opts.topology_opt_method = TopologyOptMethod::none;
         break;
-      case 89: /* gate margin */
+      case 87: /* gate margin */
         if (sscanf(optarg, "%lg", &opts.gate_margin) != 1) {
           throw InvalidOptionValueException("Invalid gate margin: " + string(optarg) + ". Please enter a decimal number.");
         }

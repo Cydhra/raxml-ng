@@ -197,8 +197,6 @@ public:
   bool modeltest_json_output;
 
   unsigned int treeset_groups = 0;
-  unsigned int treeset_workers = 0;
-  unsigned int treeset_threads = 0;
   BanditPolicy bandit_policy = BanditPolicy::normal;
   double gate_margin = 0.01;
 
